@@ -118,7 +118,7 @@ export function FilterBar({
             <Eyebrow htmlFor="filter-venues">Venues</Eyebrow>
             <FacetPicker
               inputId="filter-venues"
-              placeholder={`Any of ${venues.length} venues`}
+              placeholder={`Any of ${venues.filter((o) => o.count > 0).length} venues`}
               options={venues}
               selectedIds={current.venueIds}
               onChange={(ids) => navigate(withIds(current, "venueIds", ids))}
@@ -128,7 +128,7 @@ export function FilterBar({
             <Eyebrow htmlFor="filter-artists">Artists</Eyebrow>
             <FacetPicker
               inputId="filter-artists"
-              placeholder={`Any of ${artists.length} artists`}
+              placeholder={`Any of ${artists.filter((o) => o.count > 0).length} artists`}
               options={artists}
               selectedIds={current.artistIds}
               onChange={(ids) => navigate(withIds(current, "artistIds", ids))}
@@ -196,11 +196,11 @@ function FacetPicker({
         <ComboboxEmpty>No matches in these dates</ComboboxEmpty>
         <ComboboxList>
           {(o: FacetOption) => (
-            <ComboboxItem key={o.id} value={o}>
+            <ComboboxItem key={o.id} value={o} disabled={!o.selectable}>
               <span className="min-w-0 flex-1 truncate">{o.name}</span>
               <span className="text-xs tabular-nums text-muted-foreground">
                 {o.count}
-                <span className="sr-only"> {o.count === 1 ? "show" : "shows"}</span>
+                <span className="sr-only"> {o.count === 1 ? "show" : "shows"}{o.count === 0 ? " in these dates" : ""}</span>
               </span>
             </ComboboxItem>
           )}
