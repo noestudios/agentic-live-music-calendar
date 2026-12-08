@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShowBlock } from "@/app/_components/show-block";
 import { readLayoutChoice } from "@/app/_prototype/layout-choice";
+import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { NightPage } from "@/app/_prototype/night-page";
 import { getShows } from "@/lib/api";
 import { formatDayHeadingWithYear, formatShowTime } from "@/lib/dates";
@@ -55,7 +56,12 @@ export default async function DayPage(props: PageProps<"/day/[date]">) {
   // PROTOTYPE: with variant B2 chosen, render the rethought night page instead.
   const choice = await readLayoutChoice(search);
   if (choice.layout === "agenda2") {
-    return <NightPage day={day} view={search.view === "venue" ? "venue" : "time"} stress={choice.stress} />;
+    return (
+      <>
+        <NightPage day={day} view={search.view === "venue" ? "venue" : "time"} stress={choice.stress} />
+        <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
+      </>
+    );
   }
   const { shows } = await getShows({ start: day, end: day });
 
@@ -122,6 +128,8 @@ export default async function DayPage(props: PageProps<"/day/[date]">) {
           ))}
         </ul>
       )}
+      {/* PROTOTYPE: the variant switcher, so a reviewer can flip back to B2 from here. */}
+      <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
     </section>
   );
 }

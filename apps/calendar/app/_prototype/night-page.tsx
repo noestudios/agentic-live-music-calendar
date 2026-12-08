@@ -112,6 +112,7 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
   const prev = date.subtract({ days: 1 });
   const next = date.add({ days: 1 });
   const venueCount = new Set(shows.map((s) => s.venue.id)).size;
+  const nearby = shows.length === 0 ? await nearestNights(date) : null;
 
   // Flyers: real posters first, then the earliest shows, capped so the list
   // below stays reachable on a phone.
@@ -132,25 +133,23 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
         {fmt(date, { weekday: "long" })}, {fmt(date, { month: "long", day: "numeric" })}
         {today && date.year !== today.year && <span className="font-normal text-muted-foreground">, {date.year}</span>}
       </h1>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {shows.length === 0 ? (
-          "Nothing listed"
-        ) : (
-          <>
-            <span className="font-semibold text-foreground">
-              {shows.length} {shows.length === 1 ? "show" : "shows"}
-            </span>{" "}
-            at {venueCount} {venueCount === 1 ? "venue" : "venues"}
-          </>
-        )}
-      </p>
+      {/* On an empty night the section below says so; a count line here would only repeat it. */}
+      {shows.length > 0 && (
+        <p className="mt-1 text-sm text-muted-foreground">
+          <span className="font-semibold text-foreground">
+            {shows.length} {shows.length === 1 ? "show" : "shows"}
+          </span>{" "}
+          at {venueCount} {venueCount === 1 ? "venue" : "venues"}
+        </p>
+      )}
 
       <nav aria-label="Other nights" className="mt-6 flex flex-wrap items-center gap-2">
         <Link className={pill} href={nightHref(prev.toString(), view)}>
           ‹ {short(prev)}
         </Link>
         {!isToday && today && (
-          <Link className={`${pill} bg-foreground text-background hover:opacity-90`} href={nightHref(today.toString(), view)}>
+          // Outlined like its neighbors: a filled button read as "you are here" on a night that isn't tonight.
+          <Link className={pill} href={nightHref(today.toString(), view)}>
             Tonight
           </Link>
         )}
@@ -161,6 +160,40 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
           Back to calendar
         </Link>
       </nav>
+
+      {/* An empty night is a dead end unless it points somewhere: name the nearest nights that do have shows. */}
+      {nearby && (
+        <section aria-labelledby="empty-night" className="mt-12 border-t-2 border-foreground pt-6">
+          <h2 id="empty-night" className="text-xl font-semibold">
+            No shows listed {isToday ? "tonight" : `for ${fmt(date, { weekday: "long" })} night`}
+          </h2>
+          <p className="mt-2 max-w-prose text-sm text-muted-foreground">
+            None of the venues we follow have listed a show for this night yet. Listings are checked daily.
+          </p>
+          {(nearby.before || nearby.after) && (
+            <ul className="mt-6 grid gap-3 sm:max-w-xl sm:grid-cols-2">
+              {[
+                { label: "Previous night with shows", n: nearby.before },
+                { label: "Next night with shows", n: nearby.after },
+              ].map(({ label, n }) =>
+                n ? (
+                  <li key={label}>
+                    <Link href={nightHref(n.date.toString(), view)} className="block border p-4 hover:border-foreground">
+                      <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">{label}</span>
+                      <span className="mt-1 block text-lg font-semibold">
+                        {fmt(n.date, { weekday: "long" })}, {fmt(n.date, { month: "short", day: "numeric" })}
+                      </span>
+                      <span className="block text-sm text-muted-foreground">
+                        {n.count} {n.count === 1 ? "show" : "shows"}
+                      </span>
+                    </Link>
+                  </li>
+                ) : null,
+              )}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* Flyers */}
       {flyers.length > 0 && (
@@ -211,4 +244,30 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
       )}
     </article>
   );
+}
+
+// ---- empty nights -------------------------------------------------------------------
+
+// How far either side of an empty night to look for one with shows. Two weeks covers the
+// usual gaps (a dark Monday, a quiet holiday week) in one request.
+const NEARBY_DAYS = 14;
+
+type NearbyNight = { date: Temporal.PlainDate; count: number };
+
+// The closest night before and after `date` that has at least one show, or null for a side
+// with none inside NEARBY_DAYS. Real listings only: fake +30 venues fill every night, so a
+// stress run never reaches an empty one.
+async function nearestNights(date: Temporal.PlainDate): Promise<{ before: NearbyNight | null; after: NearbyNight | null }> {
+  const { shows } = await getShows({
+    start: date.subtract({ days: NEARBY_DAYS }).toString(),
+    end: date.add({ days: NEARBY_DAYS }).toString(),
+  });
+  const counts = new Map<string, number>();
+  for (const s of shows) counts.set(s.date, (counts.get(s.date) ?? 0) + 1);
+  const dates = [...counts.keys()].map((d) => Temporal.PlainDate.from(d)).sort(Temporal.PlainDate.compare);
+  const pick = (d: Temporal.PlainDate | undefined) => (d ? { date: d, count: counts.get(d.toString()) ?? 0 } : null);
+  return {
+    before: pick(dates.filter((d) => Temporal.PlainDate.compare(d, date) < 0).at(-1)),
+    after: pick(dates.find((d) => Temporal.PlainDate.compare(d, date) > 0)),
+  };
 }
