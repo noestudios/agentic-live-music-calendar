@@ -5,6 +5,9 @@ import { CalendarGrid } from "@/app/_components/calendar-grid";
 import { DetailRow } from "@/app/_components/detail-row";
 import { JsonLd } from "@/app/_components/json-ld";
 import { RemoteImage } from "@/app/_components/remote-image";
+import { VenueView } from "@/app/_prototype/detail-pages";
+import { readLayoutChoice } from "@/app/_prototype/layout-choice";
+import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { WindowNav } from "@/app/_components/window-nav";
 import { getShows, getVenue } from "@/lib/api";
 import { groupCalendar } from "@/lib/calendar";
@@ -22,6 +25,7 @@ import {
 import { showJsonLd } from "@/lib/json-ld";
 import { getMetroOrNull } from "@/lib/metro";
 import { parseFromParam, parseIdParam } from "@/lib/params";
+import { inNightOrder } from "@/lib/show-order";
 import { getSiteContext } from "@/lib/site-context";
 
 // The tab title and description come from the venue itself, because these
@@ -80,6 +84,25 @@ export default async function VenuePage(props: PageProps<"/venue/[id]">) {
   const today = (metro && metroTodayOrNull(metro.timezone)?.toString()) ?? null;
   // Every external URL is data a model scraped from a web page, so each goes
   // through the one http(s)-only rule; a rejected one renders no row.
+  // PROTOTYPE: with variant B2 chosen, draw the restyled page (app/_prototype/detail-pages.tsx).
+  // The data, metadata and JSON-LD stay here.
+  const choice = await readLayoutChoice(search);
+  if (choice.layout === "agenda2") {
+    return (
+      <>
+        <VenueView venue={venue} shows={inNightOrder(shows)} start={start} end={end} isDefault={from === null} today={today} />
+        <LayoutSwitcher layout="agenda2" stress={choice.stress} />
+        {shows.length > 0 && (
+          <JsonLd
+            data={shows.map((show) =>
+              showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin }),
+            )}
+          />
+        )}
+      </>
+    );
+  }
+
   const website = httpUrlOrNull(venue.website);
   const calendarUrl = httpUrlOrNull(venue.calendar_url);
 

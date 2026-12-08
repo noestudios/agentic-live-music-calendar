@@ -4,8 +4,11 @@ import { notFound } from "next/navigation";
 import { DetailRow } from "@/app/_components/detail-row";
 import { JsonLd } from "@/app/_components/json-ld";
 import { RemoteImage } from "@/app/_components/remote-image";
+import { ShowView } from "@/app/_prototype/detail-pages";
+import { readLayoutChoice } from "@/app/_prototype/layout-choice";
+import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { getShow, getVenue } from "@/lib/api";
-import { formatClockTime, formatDayHeadingWithYear, formatShowTime } from "@/lib/dates";
+import { formatClockTime, formatDayHeadingWithYear, formatShowTime, metroTodayOrNull } from "@/lib/dates";
 import {
   AGE_LABELS,
   alcoholLabel,
@@ -52,6 +55,21 @@ export default async function ShowPage(props: PageProps<"/show/[id]">) {
   // A venue deleted between the two calls renders the page without an
   // address; it is not a reason to 404 a show we do have.
   const venue = await getVenue(show.venue.id);
+
+  // PROTOTYPE: with variant B2 chosen, draw the restyled page (app/_prototype/detail-pages.tsx).
+  // The data, metadata and JSON-LD stay here.
+  const jsonLd = <JsonLd data={showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin })} />;
+  const choice = await readLayoutChoice(await props.searchParams);
+  if (choice.layout === "agenda2") {
+    const today = (metro && metroTodayOrNull(metro.timezone)?.toString()) ?? null;
+    return (
+      <>
+        <ShowView show={show} venue={venue} today={today} />
+        <LayoutSwitcher layout="agenda2" stress={choice.stress} />
+        {jsonLd}
+      </>
+    );
+  }
 
   const lineup = orderedLineup(show.lineup);
   const names = lineup.map((entry) => entry.artist.name).join(", ");

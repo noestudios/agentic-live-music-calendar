@@ -111,10 +111,24 @@ export function groupByTime(shows: ShowSummary[]): TimeGroup[] {
 // otherwise be lost to someone tabbing from show to show. The venue
 // mark and the trailing chevron are aria-hidden. `relative` keeps the sr-only commas from
 // widening the page (docs/dev/notes.md).
-export function ShowRow({ show }: { show: ShowSummary }) {
+//
+// Options for the venue, artist and show pages (detail-pages.tsx): `withTime` prints the time
+// at the start of the second line, for lists grouped by date rather than by time (then it is
+// read there, in order, instead of at the end); `withVenue={false}` drops the venue on a venue's
+// own page, where it would repeat the title on every row.
+export function ShowRow({
+  show,
+  withTime = false,
+  withVenue = true,
+}: {
+  show: ShowSummary;
+  withTime?: boolean;
+  withVenue?: boolean;
+}) {
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
   const time = formatShowTime(show.date, show.start_time) ?? "time to be announced";
+  const visibleTime = formatShowTime(show.date, show.start_time) ?? "Time TBA";
   return (
     <li className="min-w-0">
       <Link
@@ -136,17 +150,28 @@ export function ShowRow({ show }: { show: ShowSummary }) {
             ))}
           </span>
           <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
-            <VenueMark venue={show.venue} />
-            <span className="sr-only">, </span>
-            <span className="text-foreground/80">{show.venue.name}</span>
+            {withTime && (
+              <span className="tabular-nums">
+                <span className="sr-only">, </span>
+                {visibleTime}
+              </span>
+            )}
+            {withVenue && (
+              <>
+                {withTime && <span aria-hidden="true" className="text-muted-foreground">·</span>}
+                <VenueMark venue={show.venue} />
+                <span className="sr-only">, </span>
+                <span className="text-foreground/80">{show.venue.name}</span>
+              </>
+            )}
             {admission && (
               <span className="text-muted-foreground">
-                <span aria-hidden="true">· </span>
+                {(withTime || withVenue) && <span aria-hidden="true">· </span>}
                 <span className="sr-only">, </span>
                 {admission}
               </span>
             )}
-            <span className="sr-only">, {time}</span>
+            {!withTime && <span className="sr-only">, {time}</span>}
           </span>
         </span>
         <span aria-hidden="true" className="self-center text-lg leading-none text-muted-foreground group-hover:text-foreground">

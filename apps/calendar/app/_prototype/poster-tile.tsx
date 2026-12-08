@@ -18,7 +18,7 @@ import { orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
 import { markColor, VenueMark } from "./venue-mark";
 
-function usableImage(url: string | null | undefined) {
+export function usableImage(url: string | null | undefined) {
   if (!url) return null;
   try {
     return new URL(url).hostname.endsWith("example.com") ? null : url;
@@ -30,39 +30,49 @@ function usableImage(url: string | null | undefined) {
 export function PosterTile({ show }: { show: ShowSummary }) {
   const names = orderedLineup(show.lineup).map((e) => e.artist.name);
   const time = formatShowTime(show.date, show.start_time);
-  const image = usableImage(show.image_url);
   const label = `${names.join(", ")} at ${show.venue.name}${time ? `, ${time}` : ""}`;
 
   return (
     <Link href={`/show/${show.id}`} className="group block" aria-label={label}>
-      <div className="relative aspect-square overflow-hidden rounded-[2px] bg-muted">
-        {image ? (
-          <RemoteImage
-            src={image}
-            alt=""
-            className="absolute inset-0 size-full max-h-none rounded-none border-0 object-cover"
-          />
-        ) : (
-          // The generated flyer. Decorative: the link's label says the same thing.
-          <div
-            aria-hidden="true"
-            style={{ backgroundColor: markColor(show.venue.id) }}
-            className="flex size-full flex-col justify-between p-3 text-white"
-          >
-            <p className="text-[10px] font-semibold uppercase tracking-widest opacity-80">{time ?? "Tonight"}</p>
-            <p className="line-clamp-4 text-lg font-black uppercase leading-[1.05] tracking-tight [overflow-wrap:anywhere] sm:text-xl">
-              {names.join(" · ")}
-            </p>
-            <p className="truncate text-[11px] font-semibold opacity-90">{show.venue.name}</p>
-          </div>
-        )}
-        <div className="absolute inset-0 rounded-[2px] ring-foreground ring-inset transition group-hover:ring-2 group-focus-visible:ring-2" />
-      </div>
+      <FlyerArt show={show} />
       {/* Caption: kept short; the tile is a visual way in, not the full listing. */}
       <p aria-hidden="true" className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
         <VenueMark venue={show.venue} />
         <span className="truncate">{show.venue.name}</span>
       </p>
     </Link>
+  );
+}
+
+// The square itself: the show's poster when it has a usable one, otherwise a generated flyer
+// in the venue's color. Used inside PosterTile's link, and on its own on the show page, where
+// it is the show's picture rather than a way in (so: no link, no hover ring).
+export function FlyerArt({ show, alt }: { show: ShowSummary; alt?: string }) {
+  const names = orderedLineup(show.lineup).map((e) => e.artist.name);
+  const time = formatShowTime(show.date, show.start_time);
+  const image = usableImage(show.image_url);
+  return (
+    <div className="relative aspect-square overflow-hidden rounded-[2px] bg-muted">
+      {image ? (
+        <RemoteImage
+          src={image}
+          alt={alt ?? ""}
+          className="absolute inset-0 size-full max-h-none rounded-none border-0 object-cover"
+        />
+      ) : (
+        <div
+          aria-hidden="true"
+          style={{ backgroundColor: markColor(show.venue.id) }}
+          className="flex size-full flex-col justify-between p-3 text-white"
+        >
+          <p className="text-[10px] font-semibold uppercase tracking-widest opacity-80">{time ?? "Time TBA"}</p>
+          <p className="line-clamp-4 text-lg font-black uppercase leading-[1.05] tracking-tight [overflow-wrap:anywhere] sm:text-xl">
+            {names.join(" · ")}
+          </p>
+          <p className="truncate text-[11px] font-semibold opacity-90">{show.venue.name}</p>
+        </div>
+      )}
+      <div className="absolute inset-0 rounded-[2px] ring-foreground ring-inset transition group-hover:ring-2 group-focus-visible:ring-2" />
+    </div>
   );
 }

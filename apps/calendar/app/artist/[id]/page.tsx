@@ -3,9 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DetailRow } from "@/app/_components/detail-row";
 import { RemoteImage } from "@/app/_components/remote-image";
+import { ArtistView } from "@/app/_prototype/detail-pages";
+import { readLayoutChoice } from "@/app/_prototype/layout-choice";
+import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { ShowBlock } from "@/app/_components/show-block";
 import { getArtist, getShows } from "@/lib/api";
-import { formatDayHeadingWithYear } from "@/lib/dates";
+import { formatDayHeadingWithYear, metroTodayOrNull } from "@/lib/dates";
+import { getMetroOrNull } from "@/lib/metro";
 import { ARTIST_FORMAT_LABELS, httpUrlOrNull, REPERTOIRE_LABELS } from "@/lib/detail-format";
 import { parseIdParam } from "@/lib/params";
 import { inNightOrder } from "@/lib/show-order";
@@ -43,6 +47,20 @@ export default async function ArtistPage(props: PageProps<"/artist/[id]">) {
     getShows({ artistIds: [id], upcoming: true }),
   ]);
   if (artist === null) notFound();
+
+  // PROTOTYPE: with variant B2 chosen, draw the restyled page (app/_prototype/detail-pages.tsx).
+  // It also needs the metro's today, to mark "Tonight" in the list (cached: no extra request).
+  const choice = await readLayoutChoice(await props.searchParams);
+  if (choice.layout === "agenda2") {
+    const metro = await getMetroOrNull();
+    const today = (metro && metroTodayOrNull(metro.timezone)?.toString()) ?? null;
+    return (
+      <>
+        <ArtistView artist={artist} shows={inNightOrder(shows)} start={start} today={today} />
+        <LayoutSwitcher layout="agenda2" stress={choice.stress} />
+      </>
+    );
+  }
 
   const website = httpUrlOrNull(artist.website);
 
