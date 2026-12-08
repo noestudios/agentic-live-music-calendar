@@ -11,6 +11,7 @@ import { readLayoutChoice, type LayoutChoice } from "@/app/_prototype/layout-cho
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { FilterBar } from "@/app/_prototype/filter-bar";
 import { padWithFakeVenues } from "@/app/_prototype/stress";
+import { artistFacet, venueFacet } from "@/app/_prototype/facets";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
 // from the API, laid out as dates -> venue columns -> show blocks.
@@ -85,6 +86,18 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
   const shows = choice.stress && !narrowed ? padWithFakeVenues(realShows, start, end) : realShows;
   const venueCount = new Set(shows.map((s) => s.venue.id)).size;
 
+  // PROTOTYPE B2: progressive filtering (app/_prototype/facets.ts). Each picker
+  // counts the shows that match every OTHER filter, so it needs the show list
+  // without its own filter. With nothing picked in a picker, that is just the
+  // main response; otherwise one extra request.
+  const [forVenues, forArtists] =
+    choice.layout === "agenda2"
+      ? await Promise.all([
+          filters.venueIds.length > 0 ? getShows(toShowsQuery({ ...filters, venueIds: [] })).then((r) => r.shows) : realShows,
+          filters.artistIds.length > 0 ? getShows(toShowsQuery({ ...filters, artistIds: [] })).then((r) => r.shows) : realShows,
+        ])
+      : [realShows, realShows];
+
   // "Today" is the metro's date, not the server's (lib/dates.ts, B3-K1).
   // With no metro, or a timezone we can't use, no row is marked — better
   // than guessing a zone.
@@ -94,7 +107,12 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
     <>
       {choice.layout === "agenda2" ? (
         <>
-          <FilterBar filters={filters} venues={venues} artists={artists} months={monthOptions(months, filters.month)} />
+          <FilterBar
+            filters={filters}
+            venues={venueFacet(forVenues, venues, filters.venueIds)}
+            artists={artistFacet(forArtists, artists, filters.artistIds)}
+            months={monthOptions(months, filters.month)}
+          />
           {/* PROTOTYPE B2: the range plus what's in it, as one summary line. */}
           <p className="mt-3 text-sm text-muted-foreground">
             <span className="font-semibold text-foreground">

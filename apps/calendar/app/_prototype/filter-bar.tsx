@@ -14,15 +14,30 @@
  * server re-renders, and the URL stays the shareable filter state (NAV-3).
  * Only the open/closed state of the phone toggle is local, because it is a
  * view detail, not a filter.
+ *
+ * Progressive filtering: each picker's options arrive already narrowed by the
+ * other picker and the date range (facets.ts), each with a show count, and the
+ * placeholder says how many options are left.
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useState, useTransition } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui/components/select";
-import { OptionPicker } from "@/app/_components/filter-header";
+import {
+  Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
+} from "@repo/ui/components/combobox";
+import type { FacetOption } from "./facets";
 import { buildCalendarHref, hasActiveFilters, withIds, type CalendarFilters } from "@/lib/calendar-href";
 
-type Option = { id: number; name: string };
 type MonthOption = { value: string; label: string };
 const NEXT_FOUR_WEEKS = "next-four-weeks";
 
@@ -41,8 +56,8 @@ export function FilterBar({
   months,
 }: {
   filters: CalendarFilters;
-  venues: Option[];
-  artists: Option[];
+  venues: FacetOption[];
+  artists: FacetOption[];
   months: MonthOption[];
 }) {
   const router = useRouter();
@@ -101,9 +116,9 @@ export function FilterBar({
         <div id={panelId} className={`${open ? "flex" : "hidden"} min-w-0 flex-1 flex-col gap-3 md:flex md:flex-row`}>
           <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
             <Eyebrow htmlFor="filter-venues">Venues</Eyebrow>
-            <OptionPicker
+            <FacetPicker
               inputId="filter-venues"
-              placeholder="Any venue"
+              placeholder={`Any of ${venues.length} venues`}
               options={venues}
               selectedIds={current.venueIds}
               onChange={(ids) => navigate(withIds(current, "venueIds", ids))}
@@ -111,9 +126,9 @@ export function FilterBar({
           </div>
           <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
             <Eyebrow htmlFor="filter-artists">Artists</Eyebrow>
-            <OptionPicker
+            <FacetPicker
               inputId="filter-artists"
-              placeholder="Any artist"
+              placeholder={`Any of ${artists.length} artists`}
               options={artists}
               selectedIds={current.artistIds}
               onChange={(ids) => navigate(withIds(current, "artistIds", ids))}
@@ -134,5 +149,63 @@ export function FilterBar({
         </span>
       </div>
     </div>
+  );
+}
+
+// OptionPicker (filter-header.tsx) plus a show count on each option, so the
+// list says how much each choice would leave. Typing still filters by name.
+function FacetPicker({
+  inputId,
+  placeholder,
+  options,
+  selectedIds,
+  onChange,
+}: {
+  inputId: string;
+  placeholder: string;
+  options: FacetOption[];
+  selectedIds: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  const anchor = useComboboxAnchor();
+  const selected = options.filter((o) => selectedIds.includes(o.id));
+  return (
+    <Combobox
+      multiple
+      items={options}
+      value={selected}
+      itemToStringLabel={(o: FacetOption) => o.name}
+      isItemEqualToValue={(a: FacetOption, b: FacetOption) => a.id === b.id}
+      onValueChange={(next: FacetOption[]) => onChange(next.map((o) => o.id))}
+    >
+      <ComboboxChips ref={anchor}>
+        <ComboboxValue>
+          {(values: FacetOption[]) => (
+            <>
+              {values.map((o) => (
+                <ComboboxChip key={o.id} removeLabel={`Remove ${o.name}`}>
+                  {o.name}
+                </ComboboxChip>
+              ))}
+              <ComboboxChipsInput id={inputId} placeholder={values.length > 0 ? "" : placeholder} />
+            </>
+          )}
+        </ComboboxValue>
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
+        <ComboboxEmpty>No matches in these dates</ComboboxEmpty>
+        <ComboboxList>
+          {(o: FacetOption) => (
+            <ComboboxItem key={o.id} value={o}>
+              <span className="min-w-0 flex-1 truncate">{o.name}</span>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {o.count}
+                <span className="sr-only"> {o.count === 1 ? "show" : "shows"}</span>
+              </span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }

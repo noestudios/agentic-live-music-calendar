@@ -55,7 +55,7 @@ function DayStrip({ rows }: { rows: CalendarRow[] }) {
       aria-label="Jump to a date"
       className={`-mx-4 ${STRIP_H} border-b bg-background/95 px-4 backdrop-blur`}
     >
-      <ol className="flex h-full items-center gap-1 overflow-x-auto overscroll-x-contain">
+      <ol className="flex h-full items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rows.map((row) => {
           const p = parts(row.date);
           const count = row.venues.reduce((n, c) => n + c.shows.length, 0);
