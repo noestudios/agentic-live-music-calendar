@@ -31,6 +31,10 @@ const MAX_FLYERS = 8;
 
 const fmt = (d: Temporal.PlainDate, opts: Intl.DateTimeFormatOptions) => d.toLocaleString("en-US", opts);
 const short = (d: Temporal.PlainDate) => fmt(d, { weekday: "short", month: "short", day: "numeric" });
+// Phone label: weekday and day number only. Prev/next are adjacent nights, so the month is
+// nearly always the one in the title; the full date is in the link's accessible name.
+const tiny = (d: Temporal.PlainDate) => `${fmt(d, { weekday: "short" })} ${d.day}`;
+const long = (d: Temporal.PlainDate) => fmt(d, { weekday: "long", month: "long", day: "numeric" });
 
 function nightHref(date: string, view: NightView) {
   return view === "venue" ? `/day/${date}?view=venue` : `/day/${date}`;
@@ -120,7 +124,9 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
     .sort((a, b) => Number(Boolean(b.image_url)) - Number(Boolean(a.image_url)))
     .slice(0, MAX_FLYERS);
 
-  const pill = "inline-flex min-h-9 items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background";
+  // One fixed-width slot style for the three night buttons (see the nav below).
+  const navSlot =
+    "inline-flex min-h-9 items-center justify-center whitespace-nowrap border border-foreground px-1 text-xs font-semibold uppercase tracking-[0.06em] sm:w-[8.5rem] [a&]:hover:bg-foreground [a&]:hover:text-background";
 
   return (
     <article>
@@ -129,33 +135,59 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
       <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
         {isToday ? <span className={ACCENT_TEXT}>Tonight</span> : isPast ? "Past night" : "Night of"}
       </p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-[-0.01em] sm:text-4xl">
-        {fmt(date, { weekday: "long" })}, {fmt(date, { month: "long", day: "numeric" })}
-        {today && date.year !== today.year && <span className="font-normal text-muted-foreground">, {date.year}</span>}
+      <h1 className="mt-1 text-3xl font-semibold tracking-[-0.01em] max-[359px]:text-2xl sm:text-4xl">
+        {/* Phones always set the weekday and the date on two lines. Left to wrap, "Wednesday,
+            September 30" took two lines and "Monday, October 12" one, which moved the night
+            buttons below up and down while tapping through. */}
+        <span className="max-sm:block">{fmt(date, { weekday: "long" })}</span>
+        <span className="max-sm:hidden">, </span>
+        <span className="max-sm:block">
+          {fmt(date, { month: "long", day: "numeric" })}
+          {today && date.year !== today.year && <span className="font-normal text-muted-foreground">, {date.year}</span>}
+        </span>
       </h1>
-      {/* On an empty night the section below says so; a count line here would only repeat it. */}
-      {shows.length > 0 && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">
-            {shows.length} {shows.length === 1 ? "show" : "shows"}
-          </span>{" "}
-          at {venueCount} {venueCount === 1 ? "venue" : "venues"}
-        </p>
-      )}
-
-      <nav aria-label="Other nights" className="mt-6 flex flex-wrap items-center gap-2">
-        <Link className={pill} href={nightHref(prev.toString(), view)}>
-          ‹ {short(prev)}
-        </Link>
-        {!isToday && today && (
-          // Outlined like its neighbors: a filled button read as "you are here" on a night that isn't tonight.
-          <Link className={pill} href={nightHref(today.toString(), view)}>
-            Tonight
-          </Link>
+      {/* Always one line tall, empty night or not, so the nav below sits at the same height on every night. */}
+      <p className="mt-1 text-sm text-muted-foreground">
+        {shows.length === 0 ? (
+          "No shows listed"
+        ) : (
+          <>
+            <span className="font-semibold text-foreground">
+              {shows.length} {shows.length === 1 ? "show" : "shows"}
+            </span>{" "}
+            at {venueCount} {venueCount === 1 ? "venue" : "venues"}
+          </>
         )}
-        <Link className={pill} href={nightHref(next.toString(), view)}>
-          {short(next)} ›
-        </Link>
+      </p>
+
+      {/* Night-to-night nav. Every slot has a FIXED width so the buttons never move while
+          someone taps through nights: phones split the row into three equal columns (with a
+          shorter "‹ Sun 11" label, since three full labels don't fit at 375px), wider screens
+          use a width that fits the longest label in the year ("‹ Mon, Mar 30", measured at
+          97px; 8.5rem leaves room). Tonight keeps its slot on every night: filled and not a
+          link when this IS tonight ("you are here"), outlined and a link otherwise. */}
+      <nav aria-label="Other nights" className="mt-6 flex flex-wrap items-center gap-x-2 gap-y-4">
+        <div className="grid w-full grid-cols-3 gap-2 sm:flex sm:w-auto">
+          <Link className={navSlot} href={nightHref(prev.toString(), view)} aria-label={`Previous night, ${long(prev)}`}>
+            <span className="sm:hidden">‹ {tiny(prev)}</span>
+            <span className="max-sm:hidden">‹ {short(prev)}</span>
+          </Link>
+          {isToday ? (
+            <span aria-current="page" className={`${navSlot} bg-foreground text-background`}>
+              Tonight
+            </span>
+          ) : today ? (
+            <Link className={navSlot} href={nightHref(today.toString(), view)}>
+              Tonight
+            </Link>
+          ) : (
+            <span className={navSlot} aria-hidden="true" />
+          )}
+          <Link className={navSlot} href={nightHref(next.toString(), view)} aria-label={`Next night, ${long(next)}`}>
+            <span className="sm:hidden">{tiny(next)} ›</span>
+            <span className="max-sm:hidden">{short(next)} ›</span>
+          </Link>
+        </div>
         <Link className="ml-auto text-xs font-semibold uppercase tracking-[0.06em] underline underline-offset-4" href={`/#day-${day}`}>
           Back to calendar
         </Link>
@@ -165,16 +197,17 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
       {nearby && (
         <section aria-labelledby="empty-night" className="mt-12 border-t-2 border-foreground pt-6">
           <h2 id="empty-night" className="text-xl font-semibold">
-            No shows listed {isToday ? "tonight" : `for ${fmt(date, { weekday: "long" })} night`}
+            {nearby.before || nearby.after ? "Nearby nights with shows" : "Nothing nearby either"}
           </h2>
           <p className="mt-2 max-w-prose text-sm text-muted-foreground">
-            None of the venues we follow have listed a show for this night yet. Listings are checked daily.
+            None of the venues we follow have listed a show {isToday ? "tonight" : "this night"} yet. Listings are
+            checked daily.
           </p>
           {(nearby.before || nearby.after) && (
             <ul className="mt-6 grid gap-3 sm:max-w-xl sm:grid-cols-2">
               {[
-                { label: "Previous night with shows", n: nearby.before },
-                { label: "Next night with shows", n: nearby.after },
+                { label: "Before", n: nearby.before },
+                { label: "After", n: nearby.after },
               ].map(({ label, n }) =>
                 n ? (
                   <li key={label}>
