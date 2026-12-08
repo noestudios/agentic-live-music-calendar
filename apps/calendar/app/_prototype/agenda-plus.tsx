@@ -1,0 +1,233 @@
+/**
+ * PROTOTYPE · Variant B2: "Agenda+". B's one-row-per-show model with a
+ * deliberate visual hierarchy:
+ *
+ *   1. Day strip (sticky): every date in the window, with a show count, as
+ *      in-page jump links. Solves "unwieldy at 30 venues" by making any day one
+ *      tap away, without hiding anything sideways.
+ *   2. Date band (sticky, full width, inverted): the anchor while scrolling.
+ *      Today gets the accent color.
+ *   3. Time gutter: a time is printed once per group of shows that start
+ *      together, so the eye reads time → artists instead of a wall of repeats.
+ *   4. Artists (largest, bold) → venue (medium) → price (muted).
+ *
+ * Busy days show the first 8 shows; the rest sit behind a native <details>.
+ * Runs of empty days collapse into one slim line.
+ *
+ * Colors: the app's theme is pure grayscale. One placeholder accent is used
+ * here (ACCENT_*) and nowhere else, so trying a brand color is a one-line
+ * change. Contrast: white on oklch(0.5 0.19 25) is about 5:1 (AA for text).
+ */
+import Link from "next/link";
+import { Temporal } from "@js-temporal/polyfill";
+import { formatShowTime, nightSortKey } from "@/lib/dates";
+import type { CalendarRow } from "@/lib/calendar";
+import { formatAdmission, orderedLineup } from "@/lib/show-format";
+import type { ShowSummary } from "@/lib/types";
+import { DayStripSync } from "./day-strip-sync";
+
+const ACCENT_BG = "bg-[oklch(0.5_0.19_25)]";
+const ACCENT_TEXT = "text-[oklch(0.5_0.19_25)]";
+const VISIBLE_SHOWS = 8;
+// The day strip's height; the date band sticks just below it, and jump
+// targets scroll to just below both (so the band is never hidden: WCAG 2.4.11).
+const STRIP_H = "h-16";
+const BAND_TOP = "top-16";
+
+const dayId = (date: string) => `day-${date}`;
+
+function parts(date: string) {
+  const d = Temporal.PlainDate.from(date);
+  return {
+    weekday: d.toLocaleString("en-US", { weekday: "short" }),
+    weekdayLong: d.toLocaleString("en-US", { weekday: "long" }),
+    month: d.toLocaleString("en-US", { month: "short" }),
+    day: d.day,
+    isWeekend: d.dayOfWeek >= 5 && d.dayOfWeek <= 6,
+  };
+}
+
+// ---- the sticky day strip ---------------------------------------------------
+
+function DayStrip({ rows }: { rows: CalendarRow[] }) {
+  return (
+    <nav
+      aria-label="Jump to a date"
+      className={`-mx-4 ${STRIP_H} border-b bg-background/95 px-4 backdrop-blur`}
+    >
+      <ol className="flex h-full items-center gap-1 overflow-x-auto overscroll-x-contain">
+        {rows.map((row) => {
+          const p = parts(row.date);
+          const count = row.venues.reduce((n, c) => n + c.shows.length, 0);
+          return (
+            <li key={row.date} className="shrink-0">
+              <a
+                href={`#${dayId(row.date)}`}
+                data-chip={row.date}
+                className={`relative flex w-11 flex-col items-center rounded-md py-1 leading-tight ring-foreground ring-inset hover:bg-muted data-active:ring-2 ${
+                  row.isToday ? `${ACCENT_BG} text-white` : ""
+                } ${count === 0 && !row.isToday ? "text-muted-foreground" : ""}`}
+              >
+                <span className="text-[11px] uppercase tracking-wide">{p.weekday}</span>
+                <span className={`text-base ${p.isWeekend ? "font-bold" : "font-semibold"}`}>{p.day}</span>
+                <span className="text-[10px] tabular-nums">
+                  {count > 0 ? count : "–"}
+                  <span className="sr-only"> {count === 1 ? "show" : "shows"}</span>
+                </span>
+              </a>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+// ---- one day ------------------------------------------------------------------
+
+type TimeGroup = { label: string; shows: ShowSummary[] };
+
+function groupByTime(shows: ShowSummary[]): TimeGroup[] {
+  const groups: TimeGroup[] = [];
+  for (const show of shows) {
+    const label = formatShowTime(show.date, show.start_time) ?? "Time TBA";
+    const last = groups.at(-1);
+    if (last && last.label === label) last.shows.push(show);
+    else groups.push({ label, shows: [show] });
+  }
+  return groups;
+}
+
+function ShowRow({ show }: { show: ShowSummary }) {
+  const admission = formatAdmission(show);
+  const lineup = orderedLineup(show.lineup);
+  return (
+    <li className="min-w-0 py-2 [overflow-wrap:anywhere]">
+      <p className="text-base font-semibold leading-snug">
+        {lineup.map((entry, i) => (
+          <span key={entry.artist.id}>
+            {i > 0 && <span className="font-normal text-muted-foreground"> · </span>}
+            <Link className="hover:underline" href={`/artist/${entry.artist.id}`}>
+              {entry.artist.name}
+            </Link>
+          </span>
+        ))}
+      </p>
+      <p className="mt-0.5 text-sm">
+        <Link className="font-medium text-foreground/80 hover:underline" href={`/venue/${show.venue.id}`}>
+          {show.venue.name}
+        </Link>
+        {admission && <span className="text-muted-foreground"> · {admission}</span>}
+        <Link className="relative ml-2 text-muted-foreground underline hover:text-foreground" href={`/show/${show.id}`}>
+          Details<span className="sr-only"> for {lineup.map((e) => e.artist.name).join(", ")}</span>
+        </Link>
+      </p>
+    </li>
+  );
+}
+
+function TimeGroups({ groups }: { groups: TimeGroup[] }) {
+  return (
+    <ol>
+      {groups.map((g) => (
+        <li key={g.label} className="grid grid-cols-[4.75rem_1fr] gap-x-3 border-t border-border/60 first:border-t-0 sm:grid-cols-[6rem_1fr]">
+          <p className={`pt-2.5 text-sm font-semibold tabular-nums ${g.label === "Time TBA" ? "text-muted-foreground" : ""}`}>
+            {g.label}
+          </p>
+          <ul className="divide-y divide-border/40">
+            {g.shows.map((s) => (
+              <ShowRow key={s.id} show={s} />
+            ))}
+          </ul>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Day({ row }: { row: CalendarRow }) {
+  const p = parts(row.date);
+  const shows = row.venues
+    .flatMap((c) => c.shows)
+    .sort((a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time) || a.venue.name.localeCompare(b.venue.name, "en-US"));
+  const first = groupByTime(shows.slice(0, VISIBLE_SHOWS));
+  const rest = groupByTime(shows.slice(VISIBLE_SHOWS));
+
+  return (
+    <li id={dayId(row.date)} data-day={row.date} aria-current={row.isToday ? "date" : undefined} className="scroll-mt-16">
+      <h2
+        className={`sticky ${BAND_TOP} z-20 -mx-4 flex items-baseline gap-3 px-4 py-2.5 ${
+          row.isToday ? `${ACCENT_BG} text-white` : "bg-foreground text-background"
+        }`}
+      >
+        <Link href={`/day/${row.date}`} className="flex items-baseline gap-2 hover:underline">
+          <span className="text-lg font-bold">{p.weekdayLong}</span>
+          <span className="text-lg font-normal opacity-80">
+            {p.month} {p.day}
+          </span>
+        </Link>
+        {row.isToday && <span className="rounded-sm bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
+        <span className="ml-auto text-sm opacity-80">
+          {shows.length} {shows.length === 1 ? "show" : "shows"}
+        </span>
+      </h2>
+      <div className="pb-4 pt-1">
+        <TimeGroups groups={first} />
+        {rest.length > 0 && (
+          <details className="group">
+            <summary className={`mt-2 inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border px-3 text-sm font-semibold ${ACCENT_TEXT} group-open:hidden`}>
+              Show {shows.length - VISIBLE_SHOWS} more on {p.weekdayLong}
+            </summary>
+            <div className="border-t border-border/60">
+              <TimeGroups groups={rest} />
+            </div>
+          </details>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// ---- runs of empty days -------------------------------------------------------
+
+function EmptyRun({ rows }: { rows: CalendarRow[] }) {
+  const a = parts(rows[0]!.date);
+  const b = parts(rows.at(-1)!.date);
+  const label =
+    rows.length === 1
+      ? `${a.weekday}, ${a.month} ${a.day}`
+      : `${a.weekday} ${a.month} ${a.day} – ${b.weekday} ${b.month === a.month ? "" : `${b.month} `}${b.day}`;
+  return (
+    <li className="scroll-mt-16 border-y border-dashed py-2 text-sm text-muted-foreground">
+      {/* Every empty date keeps an anchor, so the day strip can jump to it. */}
+      {rows.map((r) => (
+        <span key={r.date} id={dayId(r.date)} data-day={r.date} className="block scroll-mt-16" />
+      ))}
+      <span className="font-medium">{label}</span> · Nothing listed
+    </li>
+  );
+}
+
+export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
+  // Split the window into days with shows and runs of consecutive empty days.
+  const segments: (CalendarRow | CalendarRow[])[] = [];
+  for (const row of rows) {
+    if (row.venues.length > 0 || row.isToday) segments.push(row);
+    else if (Array.isArray(segments.at(-1))) (segments.at(-1) as CalendarRow[]).push(row);
+    else segments.push([row]);
+  }
+  return (
+    <div className="mt-6">
+      <div className="sticky top-0 z-30">
+        <DayStripSync>
+          <DayStrip rows={rows} />
+        </DayStripSync>
+      </div>
+      <ol className="mt-3 space-y-3">
+        {segments.map((s) =>
+          Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} />,
+        )}
+      </ol>
+    </div>
+  );
+}

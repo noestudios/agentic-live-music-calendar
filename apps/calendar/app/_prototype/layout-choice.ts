@@ -10,7 +10,7 @@
 import { cookies } from "next/headers";
 import type { SearchParams } from "@/lib/params";
 
-export const LAYOUTS = ["current", "wrap", "agenda", "scroll"] as const;
+export const LAYOUTS = ["current", "wrap", "agenda", "agenda2", "scroll"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 export const LAYOUT_COOKIE = "proto-layout";

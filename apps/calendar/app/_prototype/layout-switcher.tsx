@@ -10,9 +10,10 @@ import { useTransition } from "react";
 
 const OPTIONS: { value: string; label: string }[] = [
   { value: "current", label: "Current" },
-  { value: "wrap", label: "A Wrap" },
-  { value: "agenda", label: "B Agenda" },
-  { value: "scroll", label: "C Scroll+" },
+  { value: "wrap", label: "A" },
+  { value: "agenda", label: "B" },
+  { value: "agenda2", label: "B2" },
+  { value: "scroll", label: "C" },
 ];
 
 // Outside the component: writing a browser global is a side effect, not render logic.

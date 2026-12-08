@@ -4,6 +4,7 @@ import { hasActiveFilters, type CalendarFilters } from "@/lib/calendar-href";
 import type { ShowSummary } from "@/lib/types";
 import { CalendarGrid } from "./calendar-grid";
 import { AgendaList } from "@/app/_prototype/agenda-list";
+import { AgendaPlus } from "@/app/_prototype/agenda-plus";
 import type { Layout } from "@/app/_prototype/layout-choice";
 import { ScrollCues } from "@/app/_prototype/scroll-cues";
 import { WrapGrid } from "@/app/_prototype/wrap-grid";
@@ -60,6 +61,7 @@ export function CalendarResults({
   // PROTOTYPE: layout variants (app/_prototype). "current" is the unchanged grid.
   if (layout === "wrap") return <WrapGrid rows={rows} />;
   if (layout === "agenda") return <AgendaList rows={rows} />;
+  if (layout === "agenda2") return <AgendaPlus rows={rows} />;
   if (layout === "scroll") return <ScrollCues rows={rows} />;
   return <CalendarGrid rows={rows} />;
 }
