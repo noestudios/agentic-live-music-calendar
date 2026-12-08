@@ -99,31 +99,60 @@ export function groupByTime(shows: ShowSummary[]): TimeGroup[] {
   return groups;
 }
 
+// ONE LINK PER SHOW (prototype). The whole row goes to the show page, which links on to the
+// venue and each artist. Before this, a row carried a link per artist, one for the venue and a
+// small "Details": up to five targets stacked in ~50px on a phone, and the biggest text (the
+// artist) led away from the show. This departs from CAL-5 ("a venue or artist name links to
+// that entity's page", requirements-master.md); that wording is Ari's to keep or change.
+//
+// The link's accessible name is its visible text, read in order: the artists (with a hidden
+// comma between them, since the visible " · " is decorative), the venue, the price, and then
+// the start time, which is shown in the row's time column outside the link and would
+// otherwise be lost to someone tabbing from show to show. The venue
+// mark and the trailing chevron are aria-hidden. `relative` keeps the sr-only commas from
+// widening the page (docs/dev/notes.md).
 export function ShowRow({ show }: { show: ShowSummary }) {
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
+  const time = formatShowTime(show.date, show.start_time) ?? "time to be announced";
   return (
-    <li className="min-w-0 py-3 [overflow-wrap:anywhere]">
-      <p className="text-base font-semibold leading-snug">
-        {lineup.map((entry, i) => (
-          <span key={entry.artist.id}>
-            {i > 0 && <span className="font-normal text-muted-foreground"> · </span>}
-            <Link className="hover:underline" href={`/artist/${entry.artist.id}`}>
-              {entry.artist.name}
-            </Link>
+    <li className="min-w-0">
+      <Link
+        href={`/show/${show.id}`}
+        className="group relative -mx-2 flex items-start gap-3 px-2 py-3 [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold leading-snug underline-offset-4 group-hover:underline">
+            {lineup.map((entry, i) => (
+              <span key={entry.artist.id}>
+                {i > 0 && (
+                  <>
+                    <span aria-hidden="true" className="font-normal text-muted-foreground"> · </span>
+                    <span className="sr-only">, </span>
+                  </>
+                )}
+                {entry.artist.name}
+              </span>
+            ))}
           </span>
-        ))}
-      </p>
-      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
-        <VenueMark venue={show.venue} />
-        <Link className="text-foreground/80 hover:underline" href={`/venue/${show.venue.id}`}>
-          {show.venue.name}
-        </Link>
-        {admission && <span className="text-muted-foreground">· {admission}</span>}
-        <Link className="relative ml-1 text-muted-foreground underline hover:text-foreground" href={`/show/${show.id}`}>
-          Details<span className="sr-only"> for {lineup.map((e) => e.artist.name).join(", ")}</span>
-        </Link>
-      </p>
+          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
+            <VenueMark venue={show.venue} />
+            <span className="sr-only">, </span>
+            <span className="text-foreground/80">{show.venue.name}</span>
+            {admission && (
+              <span className="text-muted-foreground">
+                <span aria-hidden="true">· </span>
+                <span className="sr-only">, </span>
+                {admission}
+              </span>
+            )}
+            <span className="sr-only">, {time}</span>
+          </span>
+        </span>
+        <span aria-hidden="true" className="self-center text-lg leading-none text-muted-foreground group-hover:text-foreground">
+          ›
+        </span>
+      </Link>
     </li>
   );
 }

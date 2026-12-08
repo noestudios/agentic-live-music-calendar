@@ -68,28 +68,42 @@ function VenueGroups({ shows }: { shows: ShowSummary[] }) {
                 const admission = formatAdmission(show);
                 const lineup = orderedLineup(show.lineup);
                 return (
-                  <li key={show.id} className="grid grid-cols-[4.75rem_1fr] gap-x-3 py-1.5 sm:grid-cols-[5.5rem_1fr]">
-                    <span className={`pt-0.5 text-sm tabular-nums ${time ? "" : "text-muted-foreground"}`}>
-                      {time ?? "Time TBA"}
-                    </span>
-                    <div className="min-w-0 [overflow-wrap:anywhere]">
-                      <p className="font-semibold leading-snug">
-                        {lineup.map((e, i) => (
-                          <span key={e.artist.id}>
-                            {i > 0 && <span className="font-normal text-muted-foreground"> · </span>}
-                            <Link className="hover:underline" href={`/artist/${e.artist.id}`}>
+                  // One link per show, as on the calendar (ShowRow in agenda-plus.tsx): the time,
+                  // lineup and price all go to the show page. The venue is this group's heading.
+                  <li key={show.id}>
+                    <Link
+                      href={`/show/${show.id}`}
+                      className="group relative -mx-2 grid grid-cols-[4.75rem_1fr_auto] gap-x-3 px-2 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground sm:grid-cols-[5.5rem_1fr_auto]"
+                    >
+                      <span className={`pt-0.5 text-sm tabular-nums ${time ? "" : "text-muted-foreground"}`}>
+                        {time ?? "Time TBA"}
+                        <span className="sr-only">, </span>
+                      </span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        <span className="block font-semibold leading-snug underline-offset-4 group-hover:underline">
+                          {lineup.map((e, i) => (
+                            <span key={e.artist.id}>
+                              {i > 0 && (
+                                <>
+                                  <span aria-hidden="true" className="font-normal text-muted-foreground"> · </span>
+                                  <span className="sr-only">, </span>
+                                </>
+                              )}
                               {e.artist.name}
-                            </Link>
+                            </span>
+                          ))}
+                        </span>
+                        {admission && (
+                          <span className="block text-sm text-muted-foreground">
+                            <span className="sr-only">, </span>
+                            {admission}
                           </span>
-                        ))}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {admission && <>{admission} · </>}
-                        <Link className="relative underline hover:text-foreground" href={`/show/${show.id}`}>
-                          Details<span className="sr-only"> for {lineup.map((e) => e.artist.name).join(", ")}</span>
-                        </Link>
-                      </p>
-                    </div>
+                        )}
+                      </span>
+                      <span aria-hidden="true" className="self-center text-lg leading-none text-muted-foreground group-hover:text-foreground">
+                        ›
+                      </span>
+                    </Link>
                   </li>
                 );
               })}
