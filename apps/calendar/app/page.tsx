@@ -34,13 +34,8 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   return (
     <section>
       {choice.layout === "agenda2" ? (
-        // PROTOTYPE B2: eyebrow (the metro) above a heavier title.
-        <div>
-          <Suspense fallback={<p className="h-4" />}>
-            <MetroEyebrow />
-          </Suspense>
-          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Live music</h1>
-        </div>
+        // PROTOTYPE B2: a heavier title. The metro moved to the site header (app/layout.tsx).
+        <h1 className="text-3xl font-semibold tracking-[-0.01em] sm:text-4xl">Live music</h1>
       ) : (
         <h1 className="text-2xl font-semibold tracking-tight">Live music</h1>
       )}
@@ -147,16 +142,5 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
           component so it can be tested (B5-D1); this async body only fetches. */}
       <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} />
     </>
-  );
-}
-
-// PROTOTYPE B2: the metro's name as the title's eyebrow. Its own async
-// component so the await sits under a <Suspense>, like the footer's MetroName.
-async function MetroEyebrow() {
-  const metro = await getMetroOrNull();
-  return (
-    <p className="text-xs font-bold uppercase tracking-[0.14em] text-[oklch(0.5_0.19_25)]">
-      {metro?.name ?? "\u00a0"}
-    </p>
   );
 }

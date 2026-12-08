@@ -83,16 +83,24 @@ export default function RootLayout({
       <body className="flex min-h-dvh flex-col">
         {/* PROTOTYPE (ux/calendar-layouts): header restyled to match variant B2's hierarchy. */}
         <header className="border-b">
-          <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3">
-            <Link href="/" className="flex items-center gap-2 text-[15px] font-black tracking-tight sm:text-lg">
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-[oklch(0.5_0.19_25)] sm:size-3" />
-              {SITE_NAME}
-            </Link>
-            <nav className="ml-auto flex gap-0.5 text-sm font-medium">
-              <Link href="/venues" className="rounded-md px-2 py-1.5 hover:bg-muted">
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-4">
+            {/* The city sits beside the wordmark, not in each page's title: the site is meant to run in
+                more than one metro, so "which city am I in" belongs to the chrome. Plain text for now;
+                a city chooser would replace it (backlog). Phones stack it under the name. */}
+            <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-3">
+              <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.01em] sm:text-lg">
+                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-[2px] bg-[oklch(0.5_0.19_25)] sm:size-3" />
+                {SITE_NAME}
+              </Link>
+              <Suspense fallback={null}>
+                <HeaderMetro />
+              </Suspense>
+            </div>
+            <nav className="ml-auto flex gap-1 text-[13px] font-semibold uppercase tracking-[0.06em]">
+              <Link href="/venues" className="px-2 py-1.5 underline-offset-4 hover:underline">
                 Venues
               </Link>
-              <Link href="/artists" className="rounded-md px-2 py-1.5 hover:bg-muted">
+              <Link href="/artists" className="px-2 py-1.5 underline-offset-4 hover:underline">
                 Artists
               </Link>
             </nav>
@@ -123,4 +131,17 @@ export default function RootLayout({
 async function MetroName() {
   const metro = await getMetroOrNull();
   return <span>{metro?.name}</span>;
+}
+
+// PROTOTYPE (ux/calendar-layouts): the metro beside the wordmark. Async and under its own <Suspense>, like
+// <MetroName>, so the header streams before /metro answers; the shared cache() means no extra request.
+// The divider is a border, not a "|" character, so a screen reader reads just the city name.
+async function HeaderMetro() {
+  const metro = await getMetroOrNull();
+  if (!metro) return null;
+  return (
+    <span className="pl-[18px] text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground sm:border-l sm:pl-3 sm:text-xs">
+      {metro.name}
+    </span>
+  );
 }

@@ -76,7 +76,7 @@ export function FilterBar({
   const narrowing = current.venueIds.length + current.artistIds.length;
 
   return (
-    <div aria-busy={isPending} className="mt-5 rounded-xl border bg-muted/50 p-3">
+    <div aria-busy={isPending} className="mt-6 border bg-muted p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         <div className="flex items-end gap-2 md:block">
           <div className="min-w-0 flex-1">
@@ -104,11 +104,11 @@ export function FilterBar({
             aria-expanded={open}
             aria-controls={panelId}
             onClick={() => setOpen((o) => !o)}
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-semibold md:hidden"
+            className="flex h-8 shrink-0 items-center gap-1.5 border border-input bg-background px-3 text-xs font-semibold uppercase tracking-[0.06em] md:hidden"
           >
             Filters
             {narrowing > 0 && (
-              <span className="rounded-full bg-[oklch(0.5_0.19_25)] px-1.5 text-xs text-white">{narrowing}</span>
+              <span className="bg-foreground px-1.5 text-xs text-background">{narrowing}</span>
             )}
           </button>
         </div>
@@ -140,7 +140,7 @@ export function FilterBar({
       {/* Always in the DOM: a live region inserted together with its text may not be announced. */}
       <div className={`flex items-center gap-3 text-sm ${hasActiveFilters(current) || isPending ? "mt-2 h-6" : ""}`}>
         {hasActiveFilters(current) && (
-          <Link href="/" className="font-medium underline">
+          <Link href="/" className="underline underline-offset-4">
             Clear filters
           </Link>
         )}

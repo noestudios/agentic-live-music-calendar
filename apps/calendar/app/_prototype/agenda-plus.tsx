@@ -65,12 +65,12 @@ function DayStrip({ rows }: { rows: CalendarRow[] }) {
               <a
                 href={`#${dayId(row.date)}`}
                 data-chip={row.date}
-                className={`relative flex w-11 flex-col items-center rounded-md py-1 leading-tight ring-foreground ring-inset hover:bg-muted data-active:ring-2 ${
+                className={`relative flex w-11 flex-col items-center py-1 leading-tight ring-foreground ring-inset hover:bg-muted data-active:ring-2 ${
                   row.isToday ? `${ACCENT_BG} text-white` : ""
                 } ${count === 0 && !row.isToday ? "text-muted-foreground" : ""}`}
               >
                 <span className="text-[11px] uppercase tracking-wide">{p.weekday}</span>
-                <span className={`text-base ${p.isWeekend ? "font-bold" : "font-semibold"}`}>{p.day}</span>
+                <span className={`text-base font-semibold`}>{p.day}</span>
                 <span className="text-[10px] tabular-nums">
                   {count > 0 ? count : "–"}
                   <span className="sr-only"> {count === 1 ? "show" : "shows"}</span>
@@ -103,7 +103,7 @@ export function ShowRow({ show }: { show: ShowSummary }) {
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
   return (
-    <li className="min-w-0 py-2 [overflow-wrap:anywhere]">
+    <li className="min-w-0 py-3 [overflow-wrap:anywhere]">
       <p className="text-base font-semibold leading-snug">
         {lineup.map((entry, i) => (
           <span key={entry.artist.id}>
@@ -116,7 +116,7 @@ export function ShowRow({ show }: { show: ShowSummary }) {
       </p>
       <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
         <VenueMark venue={show.venue} />
-        <Link className="font-medium text-foreground/80 hover:underline" href={`/venue/${show.venue.id}`}>
+        <Link className="text-foreground/80 hover:underline" href={`/venue/${show.venue.id}`}>
           {show.venue.name}
         </Link>
         {admission && <span className="text-muted-foreground">· {admission}</span>}
@@ -133,7 +133,7 @@ export function TimeGroups({ groups }: { groups: TimeGroup[] }) {
     <ol>
       {groups.map((g) => (
         <li key={g.label} className="grid grid-cols-[4.75rem_1fr] gap-x-3 border-t border-border/60 first:border-t-0 sm:grid-cols-[6rem_1fr]">
-          <p className={`pt-2.5 text-sm font-semibold tabular-nums ${g.label === "Time TBA" ? "text-muted-foreground" : ""}`}>
+          <p className={`pt-3.5 text-sm tabular-nums ${g.label === "Time TBA" ? "text-muted-foreground" : ""}`}>
             {g.label}
           </p>
           <ul className="divide-y divide-border/40">
@@ -161,20 +161,20 @@ function Day({ row }: { row: CalendarRow }) {
           link (a heading that navigates is easy to hit while scrolling); the
           night page is reached deliberately, through "Open night". */}
       <div
-        className={`sticky ${BAND_TOP} z-20 -mx-4 flex items-center gap-3 px-4 py-2.5 ${
+        className={`sticky ${BAND_TOP} z-20 -mx-4 flex items-center gap-3 px-4 py-3 ${
           row.isToday ? `${ACCENT_BG} text-white` : "bg-foreground text-background"
         }`}
       >
         <h2 className="flex items-baseline gap-2 whitespace-nowrap">
           {/* Short weekday on phones, so the band (date, Today, count, Open night) stays one line. */}
-          <span className="text-lg font-bold">
+          <span className="text-lg font-semibold">
             <span className="sm:hidden">{p.weekday}</span>
             <span className="max-sm:hidden">{p.weekdayLong}</span>
           </span>
           <span className="text-lg font-normal opacity-80">
             {p.month} {p.day}
           </span>
-          {row.isToday && <span className="self-center rounded-sm bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
+          {row.isToday && <span className="self-center bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
         </h2>
         <span className="ml-auto text-sm tabular-nums opacity-80">
           {shows.length}
@@ -183,17 +183,17 @@ function Day({ row }: { row: CalendarRow }) {
         </span>
         <Link
           href={`/day/${row.date}`}
-          className="relative inline-flex min-h-7 shrink-0 items-center rounded-full bg-white/15 px-2.5 text-sm font-semibold hover:bg-white/25"
+          className="relative inline-flex min-h-7 shrink-0 items-center border border-current/40 px-2.5 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-white/15"
         >
           Open night ›<span className="sr-only">: {p.weekdayLong}, {p.month} {p.day}</span>
         </Link>
       </div>
-      <div className="pb-4 pt-1">
+      <div className="pb-8 pt-1">
         {shows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
         <TimeGroups groups={first} />
         {rest.length > 0 && (
           <details className="group">
-            <summary className={`mt-2 inline-flex min-h-9 cursor-pointer list-none items-center rounded-md border px-3 text-sm font-semibold ${ACCENT_TEXT} group-open:hidden`}>
+            <summary className={`mt-2 inline-flex min-h-9 cursor-pointer list-none items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background group-open:hidden`}>
               Show {shows.length - VISIBLE_SHOWS} more on {p.weekdayLong}
             </summary>
             <div className="border-t border-border/60">
@@ -221,7 +221,7 @@ function EmptyRun({ rows }: { rows: CalendarRow[] }) {
       {rows.map((r) => (
         <span key={r.date} id={dayId(r.date)} data-day={r.date} className="block scroll-mt-16" />
       ))}
-      <span className="font-medium">{label}</span> · Nothing listed
+      <span className="text-foreground">{label}</span> · Nothing listed
     </li>
   );
 }
@@ -259,7 +259,7 @@ export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
         </DayStripSync>
       </div>
       {earlier.length > 0 && a && b && (
-        <details className="group mt-3 rounded-lg border">
+        <details className="group mt-3 border">
           <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-sm">
             <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
             <span className="font-semibold">Earlier</span>
@@ -273,7 +273,7 @@ export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
           </ol>
         </details>
       )}
-      <ol className="mt-3 space-y-3">
+      <ol className="mt-4 space-y-4">
         <Segments rows={upcoming} />
       </ol>
     </div>

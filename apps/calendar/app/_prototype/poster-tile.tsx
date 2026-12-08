@@ -35,7 +35,7 @@ export function PosterTile({ show }: { show: ShowSummary }) {
 
   return (
     <Link href={`/show/${show.id}`} className="group block" aria-label={label}>
-      <div className="relative aspect-square overflow-hidden rounded-lg border">
+      <div className="relative aspect-square overflow-hidden rounded-[2px] bg-muted">
         {image ? (
           <RemoteImage
             src={image}
@@ -56,7 +56,7 @@ export function PosterTile({ show }: { show: ShowSummary }) {
             <p className="truncate text-[11px] font-semibold opacity-90">{show.venue.name}</p>
           </div>
         )}
-        <div className="absolute inset-0 rounded-lg ring-foreground ring-inset transition group-hover:ring-2 group-focus-visible:ring-2" />
+        <div className="absolute inset-0 rounded-[2px] ring-foreground ring-inset transition group-hover:ring-2 group-focus-visible:ring-2" />
       </div>
       {/* Caption: kept short; the tile is a visual way in, not the full listing. */}
       <p aria-hidden="true" className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">

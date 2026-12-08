@@ -72,7 +72,7 @@ export function DayStripSync({ children }: { children: ReactNode }) {
   }
 
   const arrow =
-    "absolute top-1/2 z-10 hidden size-7 -translate-y-1/2 items-center justify-center rounded-full border bg-background text-sm shadow-sm [@media(hover:hover)]:flex";
+    "absolute top-1/2 z-10 hidden size-7 -translate-y-1/2 items-center justify-center border bg-background text-sm shadow-sm [@media(hover:hover)]:flex";
 
   return (
     <div ref={ref} className="relative">

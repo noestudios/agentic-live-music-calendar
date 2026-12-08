@@ -4,7 +4,7 @@
  * link to a night that works forever, nights outside the calendar's window, and
  * the landing spot for "what else is on that night?" from a show page.
  *
- *   header      metro eyebrow, the night as the title, a count, and
+ *   header      eyebrow (the metro is in the site header), the night as the title, a count, and
  *               ‹ previous / Tonight / next › night navigation
  *   flyers      square poster tiles (real posters when available, generated
  *               flyers otherwise), the visual way into the night
@@ -21,7 +21,7 @@ import { formatShowTime, metroTodayOrNull, nightSortKey } from "@/lib/dates";
 import { getMetroOrNull } from "@/lib/metro";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
-import { ACCENT_BG, ACCENT_TEXT, groupByTime, TimeGroups } from "./agenda-plus";
+import { ACCENT_TEXT, groupByTime, TimeGroups } from "./agenda-plus";
 import { PosterTile } from "./poster-tile";
 import { padWithFakeVenues } from "./stress";
 import { VenueMark } from "./venue-mark";
@@ -51,7 +51,7 @@ function VenueGroups({ shows }: { shows: ShowSummary[] }) {
           <li key={venue.id} className="border-t py-3">
             <h3 className="flex items-center gap-2.5">
               <VenueMark venue={venue} size="md" />
-              <Link href={`/venue/${venue.id}`} className="text-base font-bold hover:underline">
+              <Link href={`/venue/${venue.id}`} className="text-base font-semibold hover:underline">
                 {venue.name}
               </Link>
               <span className="ml-auto text-sm text-muted-foreground">
@@ -65,7 +65,7 @@ function VenueGroups({ shows }: { shows: ShowSummary[] }) {
                 const lineup = orderedLineup(show.lineup);
                 return (
                   <li key={show.id} className="grid grid-cols-[4.75rem_1fr] gap-x-3 py-1.5 sm:grid-cols-[5.5rem_1fr]">
-                    <span className={`pt-0.5 text-sm font-semibold tabular-nums ${time ? "" : "text-muted-foreground"}`}>
+                    <span className={`pt-0.5 text-sm tabular-nums ${time ? "" : "text-muted-foreground"}`}>
                       {time ?? "Time TBA"}
                     </span>
                     <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -119,16 +119,16 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
     .sort((a, b) => Number(Boolean(b.image_url)) - Number(Boolean(a.image_url)))
     .slice(0, MAX_FLYERS);
 
-  const pill = "inline-flex min-h-9 items-center rounded-full border px-3 text-sm font-semibold hover:bg-muted";
+  const pill = "inline-flex min-h-9 items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background";
 
   return (
     <article>
       {/* Header */}
-      <p className={`text-xs font-bold uppercase tracking-[0.14em] ${ACCENT_TEXT}`}>
-        {isToday ? "Tonight" : isPast ? "Past night" : "Night of"}
-        {metro && <span className="text-muted-foreground"> · {metro.name}</span>}
+      {/* Red only when it means "now": the one deliberate color in the chrome. */}
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+        {isToday ? <span className={ACCENT_TEXT}>Tonight</span> : isPast ? "Past night" : "Night of"}
       </p>
-      <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">
+      <h1 className="mt-1 text-3xl font-semibold tracking-[-0.01em] sm:text-4xl">
         {fmt(date, { weekday: "long" })}, {fmt(date, { month: "long", day: "numeric" })}
         {today && date.year !== today.year && <span className="font-normal text-muted-foreground">, {date.year}</span>}
       </h1>
@@ -145,28 +145,28 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
         )}
       </p>
 
-      <nav aria-label="Other nights" className="mt-4 flex flex-wrap items-center gap-2">
+      <nav aria-label="Other nights" className="mt-6 flex flex-wrap items-center gap-2">
         <Link className={pill} href={nightHref(prev.toString(), view)}>
           ‹ {short(prev)}
         </Link>
         {!isToday && today && (
-          <Link className={`${pill} ${ACCENT_BG} border-transparent text-white hover:opacity-90`} href={nightHref(today.toString(), view)}>
+          <Link className={`${pill} bg-foreground text-background hover:opacity-90`} href={nightHref(today.toString(), view)}>
             Tonight
           </Link>
         )}
         <Link className={pill} href={nightHref(next.toString(), view)}>
           {short(next)} ›
         </Link>
-        <Link className="ml-auto text-sm font-medium underline" href={`/#day-${day}`}>
+        <Link className="ml-auto text-xs font-semibold uppercase tracking-[0.06em] underline underline-offset-4" href={`/#day-${day}`}>
           Back to calendar
         </Link>
       </nav>
 
       {/* Flyers */}
       {flyers.length > 0 && (
-        <section aria-labelledby="flyers" className="mt-8">
+        <section aria-labelledby="flyers" className="mt-12">
           <div className="flex items-baseline justify-between">
-            <h2 id="flyers" className="text-lg font-black tracking-tight">
+            <h2 id="flyers" className="text-xl font-semibold">
               Flyers
             </h2>
             {shows.length > flyers.length && (
@@ -176,7 +176,7 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
               </p>
             )}
           </div>
-          <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 max-sm:[&>li:nth-child(n+5)]:hidden">
+          <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4 max-sm:[&>li:nth-child(n+5)]:hidden">
             {flyers.map((s) => (
               <li key={s.id}>
                 <PosterTile show={s} />
@@ -188,18 +188,18 @@ export async function NightPage({ day, view, stress }: { day: string; view: Nigh
 
       {/* The list */}
       {shows.length > 0 && (
-        <section aria-labelledby="all-shows" className="mt-10">
+        <section aria-labelledby="all-shows" className="mt-14">
           <div className="flex flex-wrap items-center gap-3 border-b-2 border-foreground pb-2">
-            <h2 id="all-shows" className="text-lg font-black tracking-tight">
+            <h2 id="all-shows" className="text-xl font-semibold">
               All shows
             </h2>
-            <nav aria-label="Arrange shows" className="ml-auto flex rounded-full border p-0.5 text-sm font-semibold">
+            <nav aria-label="Arrange shows" className="ml-auto flex border border-foreground text-xs font-semibold uppercase tracking-[0.06em]">
               {(["time", "venue"] as const).map((v) => (
                 <Link
                   key={v}
                   href={nightHref(day, v)}
                   aria-current={view === v ? "page" : undefined}
-                  className="rounded-full px-3 py-1 aria-[current=page]:bg-foreground aria-[current=page]:text-background"
+                  className="px-3 py-1.5 aria-[current=page]:bg-foreground aria-[current=page]:text-background"
                 >
                   By {v}
                 </Link>

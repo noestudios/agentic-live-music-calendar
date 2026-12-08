@@ -32,12 +32,12 @@ export function VenueMark({
   venue: { id: number; name: string };
   size?: "sm" | "md" | "lg";
 }) {
-  const box = { sm: "size-5 text-[9px] rounded", md: "size-8 text-xs rounded-md", lg: "size-11 text-sm rounded-lg" }[size];
+  const box = { sm: "size-5 text-[9px]", md: "size-8 text-xs", lg: "size-11 text-sm" }[size];
   return (
     <span
       aria-hidden="true"
       style={{ backgroundColor: markColor(venue.id) }}
-      className={`inline-flex shrink-0 items-center justify-center font-black tracking-tight text-white ${box}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-[2px] font-black tracking-tight text-white ${box}`}
     >
       {initials(venue.name)}
     </span>

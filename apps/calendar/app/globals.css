@@ -72,23 +72,25 @@
 }
 
 :root {
-  --background: oklch(1 0 0);
+  /* PROTOTYPE (ux/calendar-layouts): warm neutral surfaces and square corners, after chasebliss.com,
+     Ari's design reference. Color is left to flyers, posters and venue marks; the theme stays neutral. */
+  --background: oklch(0.99 0.006 85);
   --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
+  --card: oklch(0.99 0.006 85);
   --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
+  --popover: oklch(0.99 0.006 85);
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
+  --secondary: oklch(0.95 0.005 85);
   --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
+  --muted: oklch(0.95 0.005 85);
+  --muted-foreground: oklch(0.5 0.005 85);
+  --accent: oklch(0.95 0.005 85);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
+  --border: oklch(0.89 0.006 85);
+  --input: oklch(0.6 0.006 85); /* 3:1+ on the page: a form field's outline must be findable (WCAG 1.4.11) */
   /* Darkened from shadcn's default oklch(0.708 0 0), which is 2.58:1 on white. WCAG 1.4.11
      (Non-text Contrast) asks 3:1 of a focus indicator; this is the value the dark theme
      already used, about 4.7:1 on white (finding B6-F3). */
@@ -98,7 +100,7 @@
   --chart-3: oklch(0.439 0 0);
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+  --radius: 0rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
   --sidebar-primary: oklch(0.205 0 0);
