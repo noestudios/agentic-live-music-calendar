@@ -157,7 +157,7 @@ export function FilterHeader({
   );
 }
 
-function PickerLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
+export function PickerLabel({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
     <label htmlFor={htmlFor} className="mb-1 block text-sm font-medium">
       {children}
@@ -169,7 +169,7 @@ function PickerLabel({ htmlFor, children }: { htmlFor: string; children: React.R
 // list with ability to type and filter down the items"). Items are objects
 // so the chip can show a name while the URL carries the id; Base UI needs
 // to be told how to label one and how to tell two apart.
-function OptionPicker({
+export function OptionPicker({
   inputId,
   placeholder,
   options,

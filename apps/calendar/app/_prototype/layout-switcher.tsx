@@ -6,7 +6,7 @@
  * the page's real URL (and its filters) are untouched.
  */
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
+import { useEffect, useTransition } from "react";
 
 const OPTIONS: { value: string; label: string }[] = [
   { value: "current", label: "Current" },
@@ -24,6 +24,13 @@ function writeCookie(name: string, value: string) {
 export function LayoutSwitcher({ layout, stress }: { layout: string; stress: boolean }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
+
+  // A ?layout= / ?stress= link also saves its choice, so it survives the next
+  // filter change (filter hrefs carry only the real filter params).
+  useEffect(() => {
+    writeCookie("proto-layout", layout);
+    writeCookie("proto-stress", stress ? "1" : "0");
+  }, [layout, stress]);
 
   function set(name: string, value: string) {
     writeCookie(name, value);

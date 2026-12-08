@@ -1,0 +1,138 @@
+"use client";
+
+/**
+ * PROTOTYPE · B2's filter bar: the same filters as `FilterHeader`, restyled
+ * into one compact panel so the calendar starts higher on the page.
+ *
+ *  - "When" (the month select) comes first: date is the primary way people
+ *    browse a calendar.
+ *  - Venues and artists are secondary. On phones they sit behind a "Filters"
+ *    toggle that shows how many are active; from `md` up they are inline.
+ *  - Labels become small eyebrows, so the controls carry the weight.
+ *
+ * Behavior is unchanged from FilterHeader: a selection pushes a new URL, the
+ * server re-renders, and the URL stays the shareable filter state (NAV-3).
+ * Only the open/closed state of the phone toggle is local, because it is a
+ * view detail, not a filter.
+ */
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useId, useOptimistic, useState, useTransition } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui/components/select";
+import { OptionPicker } from "@/app/_components/filter-header";
+import { buildCalendarHref, hasActiveFilters, withIds, type CalendarFilters } from "@/lib/calendar-href";
+
+type Option = { id: number; name: string };
+type MonthOption = { value: string; label: string };
+const NEXT_FOUR_WEEKS = "next-four-weeks";
+
+function Eyebrow({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
+  return (
+    <label htmlFor={htmlFor} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+      {children}
+    </label>
+  );
+}
+
+export function FilterBar({
+  filters,
+  venues,
+  artists,
+  months,
+}: {
+  filters: CalendarFilters;
+  venues: Option[];
+  artists: Option[];
+  months: MonthOption[];
+}) {
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [current, setOptimistic] = useOptimistic(filters);
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+
+  function navigate(next: CalendarFilters) {
+    startTransition(() => {
+      setOptimistic(next);
+      router.push(buildCalendarHref(next), { scroll: false });
+    });
+  }
+
+  const narrowing = current.venueIds.length + current.artistIds.length;
+
+  return (
+    <div aria-busy={isPending} className="mt-5 rounded-xl border bg-muted/50 p-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-end">
+        <div className="flex items-end gap-2 md:block">
+          <div className="min-w-0 flex-1">
+            <Eyebrow htmlFor="filter-month">When</Eyebrow>
+            <Select
+              value={current.month ?? NEXT_FOUR_WEEKS}
+              items={[{ value: NEXT_FOUR_WEEKS, label: "Next four weeks" }, ...months]}
+              onValueChange={(value) => navigate({ ...current, month: value === NEXT_FOUR_WEEKS ? null : value })}
+            >
+              <SelectTrigger id="filter-month" className="w-full bg-background font-semibold md:w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NEXT_FOUR_WEEKS}>Next four weeks</SelectItem>
+                {months.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            onClick={() => setOpen((o) => !o)}
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg border bg-background px-3 text-sm font-semibold md:hidden"
+          >
+            Filters
+            {narrowing > 0 && (
+              <span className="rounded-full bg-[oklch(0.5_0.19_25)] px-1.5 text-xs text-white">{narrowing}</span>
+            )}
+          </button>
+        </div>
+
+        <div id={panelId} className={`${open ? "flex" : "hidden"} min-w-0 flex-1 flex-col gap-3 md:flex md:flex-row`}>
+          <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
+            <Eyebrow htmlFor="filter-venues">Venues</Eyebrow>
+            <OptionPicker
+              inputId="filter-venues"
+              placeholder="Any venue"
+              options={venues}
+              selectedIds={current.venueIds}
+              onChange={(ids) => navigate(withIds(current, "venueIds", ids))}
+            />
+          </div>
+          <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
+            <Eyebrow htmlFor="filter-artists">Artists</Eyebrow>
+            <OptionPicker
+              inputId="filter-artists"
+              placeholder="Any artist"
+              options={artists}
+              selectedIds={current.artistIds}
+              onChange={(ids) => navigate(withIds(current, "artistIds", ids))}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Always in the DOM: a live region inserted together with its text may not be announced. */}
+      <div className={`flex items-center gap-3 text-sm ${hasActiveFilters(current) || isPending ? "mt-2 h-6" : ""}`}>
+        {hasActiveFilters(current) && (
+          <Link href="/" className="font-medium underline">
+            Clear filters
+          </Link>
+        )}
+        <span role="status" className="text-muted-foreground">
+          {isPending ? "Updating…" : ""}
+        </span>
+      </div>
+    </div>
+  );
+}

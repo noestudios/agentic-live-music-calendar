@@ -172,6 +172,7 @@ function Day({ row }: { row: CalendarRow }) {
         </span>
       </h2>
       <div className="pb-4 pt-1">
+        {shows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
         <TimeGroups groups={first} />
         {rest.length > 0 && (
           <details className="group">
@@ -208,25 +209,55 @@ function EmptyRun({ rows }: { rows: CalendarRow[] }) {
   );
 }
 
-export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
-  // Split the window into days with shows and runs of consecutive empty days.
+function Segments({ rows }: { rows: CalendarRow[] }) {
+  // Split into days with shows and runs of consecutive empty days.
   const segments: (CalendarRow | CalendarRow[])[] = [];
   for (const row of rows) {
     if (row.venues.length > 0 || row.isToday) segments.push(row);
     else if (Array.isArray(segments.at(-1))) (segments.at(-1) as CalendarRow[]).push(row);
     else segments.push([row]);
   }
+  return segments.map((s) =>
+    Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} />,
+  );
+}
+
+export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
+  // The view opens on today. Days before it (a month view, or the sample
+  // data's frozen clocks; in production the default window starts today)
+  // fold into one "Earlier" disclosure above today, and the strip starts at
+  // today, so the first thing under the filters is tonight.
+  const todayIndex = rows.findIndex((r) => r.isToday);
+  const earlier = todayIndex > 0 ? rows.slice(0, todayIndex) : [];
+  const upcoming = todayIndex > 0 ? rows.slice(todayIndex) : rows;
+  const earlierShows = earlier.reduce((n, r) => n + r.venues.reduce((m, c) => m + c.shows.length, 0), 0);
+  const a = earlier[0] && parts(earlier[0].date);
+  const b = earlier.at(-1) && parts(earlier.at(-1)!.date);
+
   return (
     <div className="mt-6">
       <div className="sticky top-0 z-30">
         <DayStripSync>
-          <DayStrip rows={rows} />
+          <DayStrip rows={upcoming} />
         </DayStripSync>
       </div>
+      {earlier.length > 0 && a && b && (
+        <details className="group mt-3 rounded-lg border">
+          <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 px-3 text-sm">
+            <span aria-hidden="true" className="transition-transform group-open:rotate-90">›</span>
+            <span className="font-semibold">Earlier</span>
+            <span className="text-muted-foreground">
+              {a.month} {a.day} – {b.month === a.month ? "" : `${b.month} `}
+              {b.day} · {earlierShows} {earlierShows === 1 ? "show" : "shows"}
+            </span>
+          </summary>
+          <ol className="space-y-3 px-4 pb-3">
+            <Segments rows={earlier} />
+          </ol>
+        </details>
+      )}
       <ol className="mt-3 space-y-3">
-        {segments.map((s) =>
-          Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} />,
-        )}
+        <Segments rows={upcoming} />
       </ol>
     </div>
   );

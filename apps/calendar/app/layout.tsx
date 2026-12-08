@@ -81,16 +81,18 @@ export default function RootLayout({
   return (
     <html lang="en" className={cn("font-sans", geist.variable)}>
       <body className="flex min-h-dvh flex-col">
+        {/* PROTOTYPE (ux/calendar-layouts): header restyled to match variant B2's hierarchy. */}
         <header className="border-b">
-          <div className="mx-auto flex w-full max-w-6xl items-center px-4 py-3">
-            <Link href="/" className="font-semibold tracking-tight">
+          <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-4 py-3">
+            <Link href="/" className="flex items-center gap-2 text-[15px] font-black tracking-tight sm:text-lg">
+              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full bg-[oklch(0.5_0.19_25)] sm:size-3" />
               {SITE_NAME}
             </Link>
-            <nav className="ml-6 flex gap-4 text-sm">
-              <Link href="/venues" className="hover:underline">
+            <nav className="ml-auto flex gap-0.5 text-sm font-medium">
+              <Link href="/venues" className="rounded-md px-2 py-1.5 hover:bg-muted">
                 Venues
               </Link>
-              <Link href="/artists" className="hover:underline">
+              <Link href="/artists" className="rounded-md px-2 py-1.5 hover:bg-muted">
                 Artists
               </Link>
             </nav>

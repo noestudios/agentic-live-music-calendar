@@ -9,6 +9,7 @@ import { getMetroOrNull } from "@/lib/metro";
 import { parseCalendarFilters, toShowsQuery, type CalendarFilters } from "@/lib/params";
 import { readLayoutChoice, type LayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
+import { FilterBar } from "@/app/_prototype/filter-bar";
 import { padWithFakeVenues } from "@/app/_prototype/stress";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
@@ -31,7 +32,17 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
   return (
     <section>
-      <h1 className="text-2xl font-semibold tracking-tight">Live music</h1>
+      {choice.layout === "agenda2" ? (
+        // PROTOTYPE B2: eyebrow (the metro) above a heavier title.
+        <div>
+          <Suspense fallback={<p className="h-4" />}>
+            <MetroEyebrow />
+          </Suspense>
+          <h1 className="text-3xl font-black tracking-tight sm:text-4xl">Live music</h1>
+        </div>
+      ) : (
+        <h1 className="text-2xl font-semibold tracking-tight">Live music</h1>
+      )}
 
       {/* WHY THE <Suspense> IS HERE and not a root `loading.tsx` (plan B3-D4).
           Everything that needs the API — the shows, the filter options, the
@@ -69,7 +80,10 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
     getMetroOrNull(),
   ]);
 
-  const shows = choice.stress ? padWithFakeVenues(realShows, start, end) : realShows;
+  // Fake venues match no real venue or artist filter, so they're only added to an unfiltered view.
+  const narrowed = filters.venueIds.length > 0 || filters.artistIds.length > 0;
+  const shows = choice.stress && !narrowed ? padWithFakeVenues(realShows, start, end) : realShows;
+  const venueCount = new Set(shows.map((s) => s.venue.id)).size;
 
   // "Today" is the metro's date, not the server's (lib/dates.ts, B3-K1).
   // With no metro, or a timezone we can't use, no row is marked — better
@@ -78,26 +92,53 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
 
   return (
     <>
-      <FilterHeader
-        filters={filters}
-        venues={venues}
-        artists={artists}
-        months={monthOptions(months, filters.month)}
-      />
+      {choice.layout === "agenda2" ? (
+        <>
+          <FilterBar filters={filters} venues={venues} artists={artists} months={monthOptions(months, filters.month)} />
+          {/* PROTOTYPE B2: the range plus what's in it, as one summary line. */}
+          <p className="mt-3 text-sm text-muted-foreground">
+            <span className="font-semibold text-foreground">
+              {formatDayHeading(start)} – {formatDayHeading(end)}
+            </span>
+            {" · "}
+            {shows.length} {shows.length === 1 ? "show" : "shows"} at {venueCount} {venueCount === 1 ? "venue" : "venues"}
+          </p>
+        </>
+      ) : (
+        <>
+          <FilterHeader
+            filters={filters}
+            venues={venues}
+            artists={artists}
+            months={monthOptions(months, filters.month)}
+          />
 
-      {/* The range the SERVER says it served, not one computed here: "the
-          next four weeks" is a question about the metro's clock, not the
-          browser's (api-contract.md §3, "the server owns now"). With the
-          sample-data API this is a pinned 2026-09-28 to 2026-10-25
-          whatever today is; the real endpoint reads the metro's local
-          date. Not a bug to chase. */}
-      <p className="mt-3 text-sm text-muted-foreground">
-        Showing {formatDayHeading(start)} – {formatDayHeading(end)}
-      </p>
+          {/* The range the SERVER says it served, not one computed here: "the
+              next four weeks" is a question about the metro's clock, not the
+              browser's (api-contract.md §3, "the server owns now"). With the
+              sample-data API this is a pinned 2026-09-28 to 2026-10-25
+              whatever today is; the real endpoint reads the metro's local
+              date. Not a bug to chase. */}
+          <p className="mt-3 text-sm text-muted-foreground">
+            Showing {formatDayHeading(start)} – {formatDayHeading(end)}
+          </p>
+        </>
+      )}
 
       {/* The calendar, or one of two empty-state messages. Its own synchronous
           component so it can be tested (B5-D1); this async body only fetches. */}
       <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} />
     </>
+  );
+}
+
+// PROTOTYPE B2: the metro's name as the title's eyebrow. Its own async
+// component so the await sits under a <Suspense>, like the footer's MetroName.
+async function MetroEyebrow() {
+  const metro = await getMetroOrNull();
+  return (
+    <p className="text-xs font-bold uppercase tracking-[0.14em] text-[oklch(0.5_0.19_25)]">
+      {metro?.name ?? "\u00a0"}
+    </p>
   );
 }
