@@ -8,7 +8,8 @@
  *    order with the date strip above it, and later dates and months are
  *    reached from the end of the list (more-dates.tsx). This departs from
  *    CAL-3's month drop-down, for Ari to weigh.
- *  - Venues and artists are the filters. On phones they sit behind a "Filters"
+ *  - Scenes (scenes.ts), venues and artists are the filters. Scenes come first:
+ *    "what kind of night" is the broadest question. On phones they sit behind a "Filters"
  *    toggle that shows how many are active; from `md` up they are inline.
  *  - Labels become small eyebrows, so the controls carry the weight.
  *
@@ -37,7 +38,10 @@ import {
   useComboboxAnchor,
 } from "@repo/ui/components/combobox";
 import type { FacetOption } from "./facets";
-import { buildCalendarHref, hasActiveFilters, withIds, type CalendarFilters } from "@/lib/calendar-href";
+import { hasActiveFilters, withIds, type CalendarFilters } from "@/lib/calendar-href";
+import { protoHref, type ProtoState } from "./proto-href";
+
+type SceneOption = FacetOption & { slug: string };
 
 function Eyebrow({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
@@ -51,29 +55,33 @@ export function FilterBar({
   filters,
   venues,
   artists,
-  from,
+  scenes,
+  state,
 }: {
   filters: CalendarFilters;
   venues: FacetOption[];
   artists: FacetOption[];
-  /** The `?from=` window being shown, if any (more-dates.tsx), kept when a filter changes. */
-  from: string | null;
+  scenes: SceneOption[];
+  /** B2's own URL state (scenes, untagged, a `from` window: proto-href.ts), kept when a filter changes. */
+  state: ProtoState;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [current, setOptimistic] = useOptimistic(filters);
+  const [currentScenes, setOptimisticScenes] = useOptimistic(state.scenes);
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
-  function navigate(next: CalendarFilters) {
+  function navigate(next: CalendarFilters, nextScenes: string[] = currentScenes) {
     startTransition(() => {
       setOptimistic(next);
-      const href = buildCalendarHref(next);
-      router.push(from ? `${href}${href.includes("?") ? "&" : "?"}from=${from}` : href, { scroll: false });
+      setOptimisticScenes(nextScenes);
+      router.push(protoHref(next, { ...state, scenes: nextScenes }), { scroll: false });
     });
   }
 
-  const narrowing = current.venueIds.length + current.artistIds.length;
+  const narrowing = currentScenes.length + current.venueIds.length + current.artistIds.length;
+  const active = hasActiveFilters(current) || currentScenes.length > 0;
 
   return (
     <div aria-busy={isPending} className="mt-6 border bg-muted p-4">
@@ -86,7 +94,7 @@ export function FilterBar({
           onClick={() => setOpen((o) => !o)}
           className="flex h-9 w-full items-center gap-2 border border-input bg-background px-3 text-xs font-semibold uppercase tracking-[0.06em] md:hidden"
         >
-          Filter by venue or artist
+          Filter by scene, venue or artist
           {narrowing > 0 && <span className="bg-foreground px-1.5 text-xs text-background">{narrowing}</span>}
           <span aria-hidden="true" className={`ml-auto transition-transform ${open ? "rotate-90" : ""}`}>
             ›
@@ -94,6 +102,16 @@ export function FilterBar({
         </button>
 
         <div id={panelId} className={`${open ? "flex" : "hidden"} min-w-0 flex-1 flex-col gap-3 md:flex md:flex-row`}>
+          <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
+            <Eyebrow htmlFor="filter-scenes">Scenes</Eyebrow>
+            <FacetPicker
+              inputId="filter-scenes"
+              placeholder="Any scene"
+              options={scenes}
+              selectedIds={scenes.filter((o) => currentScenes.includes(o.slug)).map((o) => o.id)}
+              onChange={(ids) => navigate(current, scenes.filter((o) => ids.includes(o.id)).map((o) => o.slug))}
+            />
+          </div>
           <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
             <Eyebrow htmlFor="filter-venues">Venues</Eyebrow>
             <FacetPicker
@@ -118,8 +136,8 @@ export function FilterBar({
       </div>
 
       {/* Always in the DOM: a live region inserted together with its text may not be announced. */}
-      <div className={`flex items-center gap-3 text-sm ${hasActiveFilters(current) || isPending ? "mt-2 h-6" : ""}`}>
-        {hasActiveFilters(current) && (
+      <div className={`flex items-center gap-3 text-sm ${active || isPending ? "mt-2 h-6" : ""}`}>
+        {active && (
           <Link href="/" className="underline underline-offset-4">
             Clear filters
           </Link>

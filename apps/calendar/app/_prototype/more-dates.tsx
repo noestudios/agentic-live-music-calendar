@@ -20,19 +20,22 @@
  */
 import Link from "next/link";
 import { windowLinks } from "@/lib/calendar-window";
-import { buildCalendarHref, type CalendarFilters } from "@/lib/calendar-href";
+import type { CalendarFilters } from "@/lib/calendar-href";
 import { formatDayHeading, formatMonthLabel } from "@/lib/dates";
 import type { CalendarMonth } from "@/lib/types";
+import { protoHref, type ProtoState } from "./proto-href";
 
 const BUTTON =
   "inline-flex min-h-9 items-center justify-center whitespace-nowrap border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** The calendar URL for these filters, in a given window: a `from` date, a `month`, or neither (the default). */
-export function calendarHref(filters: CalendarFilters, at: { from?: string; month?: string } = {}) {
-  const href = buildCalendarHref({ ...filters, month: at.month ?? null });
-  return at.from ? `${href}${href.includes("?") ? "&" : "?"}from=${at.from}` : href;
+/**
+ * The calendar URL for these filters (and scenes), in a given window: a `from` date, a
+ * `month`, or neither (the default window).
+ */
+export function calendarHref(filters: CalendarFilters, state: ProtoState, at: { from?: string; month?: string } = {}) {
+  return protoHref({ ...filters, month: at.month ?? null }, { ...state, from: at.from ?? null });
 }
 
 export function MoreDates({
@@ -42,7 +45,9 @@ export function MoreDates({
   isDefault,
   months,
   today,
+  state,
 }: {
+  state: ProtoState;
   filters: CalendarFilters;
   start: string;
   end: string;
@@ -68,15 +73,15 @@ export function MoreDates({
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {!isDefault && (
-          <Link className={BUTTON} href={calendarHref(filters, { from: earlier })} rel="nofollow">
+          <Link className={BUTTON} href={calendarHref(filters, state, { from: earlier })} rel="nofollow">
             ‹ Earlier
           </Link>
         )}
-        <Link className={`${BUTTON} bg-foreground text-background hover:opacity-90`} href={calendarHref(filters, { from: later })} rel="nofollow">
+        <Link className={`${BUTTON} bg-foreground text-background hover:opacity-90`} href={calendarHref(filters, state, { from: later })} rel="nofollow">
           Later ›
         </Link>
         {!isDefault && (
-          <Link className="ml-1 text-xs font-semibold uppercase tracking-[0.06em] underline underline-offset-4" href={calendarHref(filters)}>
+          <Link className="ml-1 text-xs font-semibold uppercase tracking-[0.06em] underline underline-offset-4" href={calendarHref(filters, state)}>
             Back to upcoming
           </Link>
         )}
@@ -91,7 +96,7 @@ export function MoreDates({
               return (
                 <li key={m.value}>
                   <Link
-                    href={calendarHref(filters, { month: m.value })}
+                    href={calendarHref(filters, state, { month: m.value })}
                     aria-current={isCurrent ? "page" : undefined}
                     className={`flex min-h-9 items-baseline gap-2 border px-3 py-1.5 text-sm hover:border-foreground ${
                       isCurrent ? "border-foreground bg-foreground text-background" : ""

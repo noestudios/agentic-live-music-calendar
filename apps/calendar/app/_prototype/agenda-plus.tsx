@@ -126,6 +126,8 @@ export function ShowRow({
   const lineup = orderedLineup(show.lineup);
   const time = formatShowTime(show.date, show.start_time) ?? "time to be announced";
   const visibleTime = formatShowTime(show.date, show.start_time) ?? "Time TBA";
+  // With a scene picked, page.tsx tags each show with why it matched (scenes.ts).
+  const match = (show as ShowSummary & { protoMatch?: string }).protoMatch;
   return (
     <li className="min-w-0">
       <Link
@@ -170,6 +172,12 @@ export function ShowRow({
             )}
             {!withTime && <span className="sr-only">, {time}</span>}
           </span>
+          {match && (
+            <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+              <span className="sr-only">, matched </span>
+              {match}
+            </span>
+          )}
         </span>
         <span aria-hidden="true" className="self-center text-lg leading-none text-muted-foreground group-hover:text-foreground">
           ›

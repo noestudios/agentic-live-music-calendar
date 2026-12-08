@@ -15,6 +15,8 @@ import { stressedCalendar } from "@/app/_prototype/stress";
 import { artistFacet, venueFacet } from "@/app/_prototype/facets";
 import { calendarHref, MoreDates } from "@/app/_prototype/more-dates";
 import { Headline } from "@/app/_prototype/headline";
+import type { ProtoState } from "@/app/_prototype/proto-href";
+import { filterByScene, isUntagged, parseScenes, sceneFacet, sceneLabel, sceneMatch } from "@/app/_prototype/scenes";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
 // from the API, laid out as dates -> venue columns -> show blocks.
@@ -36,6 +38,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   // PROTOTYPE B2: `?from=` moves the window, as on the venue page (more-dates.tsx). A month
   // takes precedence (it is the older, documented key), so `from` only applies without one.
   const from = choice.layout === "agenda2" && filters.month === null ? parseFromParam(params.from) : null;
+  // PROTOTYPE B2: the scene filter (scenes.ts), and whether untagged shows are included in it.
+  const scenes = choice.layout === "agenda2" ? parseScenes(params.scene) : [];
+  const state: ProtoState = { from, scenes, untagged: params.untagged === "1" };
 
   return (
     <section>
@@ -59,7 +64,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           transition keeps the current calendar on screen (the header shows
           "Updating…") instead of flashing this skeleton. */}
       <Suspense fallback={<CalendarSkeleton />}>
-        <CalendarBody filters={filters} choice={choice} from={from} />
+        <CalendarBody filters={filters} choice={choice} state={state} />
       </Suspense>
       <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
     </section>
@@ -69,7 +74,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 // Everything that waits on the API. Five independent requests, run
 // together rather than one after another. `getMetroOrNull` is the same
 // call the layout's footer makes, shared through React's `cache()`.
-async function CalendarBody({ filters, choice, from }: { filters: CalendarFilters; choice: LayoutChoice; from: string | null }) {
+async function CalendarBody({ filters, choice, state }: { filters: CalendarFilters; choice: LayoutChoice; state: ProtoState }) {
+  const { from } = state;
+  const scenes = parseScenes(state.scenes);
   // With `from`, the API is sent only a start and fills the end (api-contract.md, "Open-ended ranges").
   const query = (f: CalendarFilters) => (from ? { ...toShowsQuery(f), start: from } : toShowsQuery(f));
   const [{ start, end, shows: realShows }, { venues }, { artists }, { months }, metro] = await Promise.all([
@@ -101,10 +108,19 @@ async function CalendarBody({ filters, choice, from }: { filters: CalendarFilter
         artists,
       })
     : null;
-  const shows = stressed?.shows ?? realShows;
+  // PROTOTYPE B2: the scene filter runs last, on whatever the venue and artist filters left
+  // (AND across pickers). Its own picker counts against the list before it (facets.ts's rule).
+  // Each matching show carries the reason it matched, for its row ("via Dust Signals").
+  const beforeScenes = stressed?.shows ?? realShows;
+  const shows = filterByScene(beforeScenes, scenes, state.untagged).map((s) => {
+    const m = sceneMatch(s, scenes);
+    return m ? { ...s, protoMatch: `${sceneLabel(m.slug)} · via ${m.via}` } : s;
+  });
+  const hiddenUntagged = scenes.length > 0 && !state.untagged ? beforeScenes.filter(isUntagged).length : 0;
+  const includedUntagged = scenes.length > 0 && state.untagged ? beforeScenes.filter(isUntagged).length : 0;
   const venueCount = new Set(shows.map((s) => s.venue.id)).size;
 
-  const [forVenues, forArtists] = stressed
+  const [forVenuesAll, forArtistsAll] = stressed
     ? [stressed.forVenues, stressed.forArtists]
     : choice.layout === "agenda2"
       ? await Promise.all([
@@ -112,6 +128,8 @@ async function CalendarBody({ filters, choice, from }: { filters: CalendarFilter
           filters.artistIds.length > 0 ? getShows(query({ ...filters, artistIds: [] })).then((r) => r.shows) : realShows,
         ])
       : [realShows, realShows];
+  const forVenues = filterByScene(forVenuesAll, scenes, state.untagged);
+  const forArtists = filterByScene(forArtistsAll, scenes, state.untagged);
 
   // "Today" is the metro's date, not the server's (lib/dates.ts, B3-K1).
   // With no metro, or a timezone we can't use, no row is marked — better
@@ -129,6 +147,7 @@ async function CalendarBody({ filters, choice, from }: { filters: CalendarFilter
             today={today}
             filters={filters}
             from={from}
+            sceneLabels={scenes.map(sceneLabel)}
             venueName={(id) => (stressed?.venues ?? venues).find((v) => v.id === id)?.name}
             artistName={(id) => (stressed?.artists ?? artists).find((a) => a.id === id)?.name}
           />
@@ -136,7 +155,8 @@ async function CalendarBody({ filters, choice, from }: { filters: CalendarFilter
             filters={filters}
             venues={venueFacet(forVenues, stressed?.venues ?? venues, filters.venueIds)}
             artists={artistFacet(forArtists, stressed?.artists ?? artists, filters.artistIds)}
-            from={from}
+            scenes={sceneFacet(beforeScenes, scenes)}
+            state={state}
           />
           {/* PROTOTYPE B2: the range plus what's in it, as one summary line. */}
           <p className="mt-3 text-sm text-muted-foreground">
@@ -149,8 +169,28 @@ async function CalendarBody({ filters, choice, from }: { filters: CalendarFilter
             {(from || filters.month) && (
               <>
                 {" · "}
-                <Link className="font-semibold text-foreground underline underline-offset-4" href={calendarHref(filters)}>
+                <Link className="font-semibold text-foreground underline underline-offset-4" href={calendarHref(filters, state)}>
                   Back to upcoming
+                </Link>
+              </>
+            )}
+            {/* Coverage, said plainly: scene tags are incomplete, so hiding untagged shows is a
+                choice the reader can see and undo, not a silent gap in the calendar. */}
+            {hiddenUntagged > 0 && (
+              <>
+                {" · "}
+                {hiddenUntagged} untagged {hiddenUntagged === 1 ? "show" : "shows"} hidden{" "}
+                <Link className="font-semibold text-foreground underline underline-offset-4" href={calendarHref(filters, { ...state, untagged: true }, { from: from ?? undefined, month: filters.month ?? undefined })}>
+                  Include them
+                </Link>
+              </>
+            )}
+            {includedUntagged > 0 && (
+              <>
+                {" · "}
+                including {includedUntagged} untagged{" "}
+                <Link className="font-semibold text-foreground underline underline-offset-4" href={calendarHref(filters, { ...state, untagged: false }, { from: from ?? undefined, month: filters.month ?? undefined })}>
+                  Hide them
                 </Link>
               </>
             )}
@@ -181,7 +221,7 @@ async function CalendarBody({ filters, choice, from }: { filters: CalendarFilter
           component so it can be tested (B5-D1); this async body only fetches. */}
       <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} />
       {choice.layout === "agenda2" && (
-        <MoreDates filters={filters} start={start} end={end} isDefault={!from && !filters.month} months={months} today={today} />
+        <MoreDates filters={filters} start={start} end={end} isDefault={!from && !filters.month} months={months} today={today} state={state} />
       )}
     </>
   );
