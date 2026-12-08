@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Suspense } from "react";
 import { CalendarResults } from "@/app/_components/calendar-results";
 import { CalendarSkeleton } from "@/app/_components/calendar-skeleton";
@@ -6,12 +7,14 @@ import { getArtists, getCalendarMonths, getShows, getVenues } from "@/lib/api";
 import { monthOptions } from "@/lib/calendar";
 import { formatDayHeading, metroTodayOrNull } from "@/lib/dates";
 import { getMetroOrNull } from "@/lib/metro";
-import { parseCalendarFilters, toShowsQuery, type CalendarFilters } from "@/lib/params";
+import { parseCalendarFilters, parseFromParam, toShowsQuery, type CalendarFilters } from "@/lib/params";
 import { readLayoutChoice, type LayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { FilterBar } from "@/app/_prototype/filter-bar";
 import { stressedCalendar } from "@/app/_prototype/stress";
 import { artistFacet, venueFacet } from "@/app/_prototype/facets";
+import { calendarHref, MoreDates } from "@/app/_prototype/more-dates";
+import { Headline } from "@/app/_prototype/headline";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
 // from the API, laid out as dates -> venue columns -> show blocks.
@@ -30,15 +33,14 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const filters = parseCalendarFilters(params);
   // PROTOTYPE: which layout variant to draw, and whether to add fake venues (app/_prototype).
   const choice = await readLayoutChoice(params);
+  // PROTOTYPE B2: `?from=` moves the window, as on the venue page (more-dates.tsx). A month
+  // takes precedence (it is the older, documented key), so `from` only applies without one.
+  const from = choice.layout === "agenda2" && filters.month === null ? parseFromParam(params.from) : null;
 
   return (
     <section>
-      {choice.layout === "agenda2" ? (
-        // PROTOTYPE B2: a heavier title. The metro moved to the site header (app/layout.tsx).
-        <h1 className="text-3xl font-semibold tracking-[-0.01em] sm:text-4xl">Live music</h1>
-      ) : (
-        <h1 className="text-2xl font-semibold tracking-tight">Live music</h1>
-      )}
+      {/* PROTOTYPE B2: the <h1> is a live headline instead (headline.tsx), drawn with the data below. */}
+      {choice.layout !== "agenda2" && <h1 className="text-2xl font-semibold tracking-tight">Live music</h1>}
 
       {/* WHY THE <Suspense> IS HERE and not a root `loading.tsx` (plan B3-D4).
           Everything that needs the API — the shows, the filter options, the
@@ -57,7 +59,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           transition keeps the current calendar on screen (the header shows
           "Updating…") instead of flashing this skeleton. */}
       <Suspense fallback={<CalendarSkeleton />}>
-        <CalendarBody filters={filters} choice={choice} />
+        <CalendarBody filters={filters} choice={choice} from={from} />
       </Suspense>
       <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
     </section>
@@ -67,9 +69,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 // Everything that waits on the API. Five independent requests, run
 // together rather than one after another. `getMetroOrNull` is the same
 // call the layout's footer makes, shared through React's `cache()`.
-async function CalendarBody({ filters, choice }: { filters: CalendarFilters; choice: LayoutChoice }) {
+async function CalendarBody({ filters, choice, from }: { filters: CalendarFilters; choice: LayoutChoice; from: string | null }) {
+  // With `from`, the API is sent only a start and fills the end (api-contract.md, "Open-ended ranges").
+  const query = (f: CalendarFilters) => (from ? { ...toShowsQuery(f), start: from } : toShowsQuery(f));
   const [{ start, end, shows: realShows }, { venues }, { artists }, { months }, metro] = await Promise.all([
-    getShows(toShowsQuery(filters)),
+    getShows(query(filters)),
     getVenues(),
     getArtists(),
     getCalendarMonths(),
@@ -88,7 +92,7 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
   const narrowed = filters.venueIds.length > 0 || filters.artistIds.length > 0;
   const stressed = choice.stress
     ? stressedCalendar({
-        base: narrowed ? (await getShows(toShowsQuery({ ...filters, venueIds: [], artistIds: [] }))).shows : realShows,
+        base: narrowed ? (await getShows(query({ ...filters, venueIds: [], artistIds: [] }))).shows : realShows,
         start,
         end,
         venueIds: filters.venueIds,
@@ -104,8 +108,8 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
     ? [stressed.forVenues, stressed.forArtists]
     : choice.layout === "agenda2"
       ? await Promise.all([
-          filters.venueIds.length > 0 ? getShows(toShowsQuery({ ...filters, venueIds: [] })).then((r) => r.shows) : realShows,
-          filters.artistIds.length > 0 ? getShows(toShowsQuery({ ...filters, artistIds: [] })).then((r) => r.shows) : realShows,
+          filters.venueIds.length > 0 ? getShows(query({ ...filters, venueIds: [] })).then((r) => r.shows) : realShows,
+          filters.artistIds.length > 0 ? getShows(query({ ...filters, artistIds: [] })).then((r) => r.shows) : realShows,
         ])
       : [realShows, realShows];
 
@@ -118,11 +122,21 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
     <>
       {choice.layout === "agenda2" ? (
         <>
+          <Headline
+            shows={shows}
+            start={start}
+            end={end}
+            today={today}
+            filters={filters}
+            from={from}
+            venueName={(id) => (stressed?.venues ?? venues).find((v) => v.id === id)?.name}
+            artistName={(id) => (stressed?.artists ?? artists).find((a) => a.id === id)?.name}
+          />
           <FilterBar
             filters={filters}
             venues={venueFacet(forVenues, stressed?.venues ?? venues, filters.venueIds)}
             artists={artistFacet(forArtists, stressed?.artists ?? artists, filters.artistIds)}
-            months={monthOptions(months, filters.month)}
+            from={from}
           />
           {/* PROTOTYPE B2: the range plus what's in it, as one summary line. */}
           <p className="mt-3 text-sm text-muted-foreground">
@@ -131,6 +145,15 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
             </span>
             {" · "}
             {shows.length} {shows.length === 1 ? "show" : "shows"} at {venueCount} {venueCount === 1 ? "venue" : "venues"}
+            {/* Away from the default window, the way back is at the top as well as in More dates. */}
+            {(from || filters.month) && (
+              <>
+                {" · "}
+                <Link className="font-semibold text-foreground underline underline-offset-4" href={calendarHref(filters)}>
+                  Back to upcoming
+                </Link>
+              </>
+            )}
           </p>
         </>
       ) : (
@@ -157,6 +180,9 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
       {/* The calendar, or one of two empty-state messages. Its own synchronous
           component so it can be tested (B5-D1); this async body only fetches. */}
       <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} />
+      {choice.layout === "agenda2" && (
+        <MoreDates filters={filters} start={start} end={end} isDefault={!from && !filters.month} months={months} today={today} />
+      )}
     </>
   );
 }

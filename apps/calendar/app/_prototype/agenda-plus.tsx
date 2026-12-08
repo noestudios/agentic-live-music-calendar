@@ -52,10 +52,7 @@ export function parts(date: string) {
 
 function DayStrip({ rows }: { rows: CalendarRow[] }) {
   return (
-    <nav
-      aria-label="Jump to a date"
-      className={`-mx-4 ${STRIP_H} border-b bg-background/95 px-4 backdrop-blur`}
-    >
+    <nav aria-label="Jump to a date" className="h-full">
       <ol className="flex h-full items-center gap-1 overflow-x-auto overflow-y-hidden overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {rows.map((row) => {
           const p = parts(row.date);
@@ -293,6 +290,38 @@ function Segments({ rows }: { rows: CalendarRow[] }) {
   );
 }
 
+// ---- quick jumps ---------------------------------------------------------------------
+
+// "Tonight?" and "This weekend?" are the questions people bring to a gig calendar, so they
+// get a button each. Both are only anchors into the list (nothing is filtered or fetched).
+// Shown only when the window includes today. "This weekend" is the first Friday, Saturday or
+// Sunday from today on: on a Saturday that is today, on a Monday it is Friday.
+function quickJumps(rows: CalendarRow[]): { tonight: string | null; weekend: string | null } {
+  const today = rows.find((r) => r.isToday);
+  if (!today) return { tonight: null, weekend: null };
+  const weekend = rows.find((r) => r.date >= today.date && Temporal.PlainDate.from(r.date).dayOfWeek >= 5);
+  return { tonight: today.date, weekend: weekend?.date ?? null };
+}
+
+function QuickJumps({ tonight, weekend }: { tonight: string | null; weekend: string | null }) {
+  const jump =
+    "flex h-6 items-center justify-center border border-foreground px-2 text-[11px] font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background";
+  return (
+    <nav aria-label="Quick jumps" className="flex shrink-0 flex-col gap-1 border-r pr-2">
+      {tonight && (
+        <a className={jump} href={`#${dayId(tonight)}`}>
+          Tonight
+        </a>
+      )}
+      {weekend && weekend !== tonight && (
+        <a className={jump} href={`#${dayId(weekend)}`}>
+          Weekend
+        </a>
+      )}
+    </nav>
+  );
+}
+
 export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
   // The view opens on today. Days before it (a month view, or the sample
   // data's frozen clocks; in production the default window starts today)
@@ -304,13 +333,20 @@ export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
   const earlierShows = earlier.reduce((n, r) => n + r.venues.reduce((m, c) => m + c.shows.length, 0), 0);
   const a = earlier[0] && parts(earlier[0].date);
   const b = earlier.at(-1) && parts(earlier.at(-1)!.date);
+  const jumps = quickJumps(upcoming);
 
   return (
     <div className="mt-6">
-      <div className="sticky top-0 z-30">
-        <DayStripSync>
-          <DayStrip rows={upcoming} />
-        </DayStripSync>
+      {/* The strip and its two quick jumps share one sticky bar. The jumps sit OUTSIDE
+          DayStripSync, so its edge fades and week arrows don't cover them, and they stay put
+          while the dates scroll. */}
+      <div className={`sticky top-0 z-30 -mx-4 flex ${STRIP_H} items-center gap-2 border-b bg-background/95 px-4 backdrop-blur`}>
+        {(jumps.tonight || jumps.weekend) && <QuickJumps {...jumps} />}
+        <div className="h-full min-w-0 flex-1">
+          <DayStripSync>
+            <DayStrip rows={upcoming} />
+          </DayStripSync>
+        </div>
       </div>
       {earlier.length > 0 && a && b && (
         <details className="group mt-3 border">

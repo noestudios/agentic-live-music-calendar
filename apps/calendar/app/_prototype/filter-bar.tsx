@@ -4,9 +4,11 @@
  * PROTOTYPE · B2's filter bar: the same filters as `FilterHeader`, restyled
  * into one compact panel so the calendar starts higher on the page.
  *
- *  - "When" (the month select) comes first: date is the primary way people
- *    browse a calendar.
- *  - Venues and artists are secondary. On phones they sit behind a "Filters"
+ *  - No "When" control: time is navigation, not a filter. The list is in date
+ *    order with the date strip above it, and later dates and months are
+ *    reached from the end of the list (more-dates.tsx). This departs from
+ *    CAL-3's month drop-down, for Ari to weigh.
+ *  - Venues and artists are the filters. On phones they sit behind a "Filters"
  *    toggle that shows how many are active; from `md` up they are inline.
  *  - Labels become small eyebrows, so the controls carry the weight.
  *
@@ -22,7 +24,6 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useOptimistic, useState, useTransition } from "react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@repo/ui/components/select";
 import {
   Combobox,
   ComboboxChip,
@@ -38,9 +39,6 @@ import {
 import type { FacetOption } from "./facets";
 import { buildCalendarHref, hasActiveFilters, withIds, type CalendarFilters } from "@/lib/calendar-href";
 
-type MonthOption = { value: string; label: string };
-const NEXT_FOUR_WEEKS = "next-four-weeks";
-
 function Eyebrow({ htmlFor, children }: { htmlFor: string; children: React.ReactNode }) {
   return (
     <label htmlFor={htmlFor} className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -53,12 +51,13 @@ export function FilterBar({
   filters,
   venues,
   artists,
-  months,
+  from,
 }: {
   filters: CalendarFilters;
   venues: FacetOption[];
   artists: FacetOption[];
-  months: MonthOption[];
+  /** The `?from=` window being shown, if any (more-dates.tsx), kept when a filter changes. */
+  from: string | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -69,7 +68,8 @@ export function FilterBar({
   function navigate(next: CalendarFilters) {
     startTransition(() => {
       setOptimistic(next);
-      router.push(buildCalendarHref(next), { scroll: false });
+      const href = buildCalendarHref(next);
+      router.push(from ? `${href}${href.includes("?") ? "&" : "?"}from=${from}` : href, { scroll: false });
     });
   }
 
@@ -78,40 +78,20 @@ export function FilterBar({
   return (
     <div aria-busy={isPending} className="mt-6 border bg-muted p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
-        <div className="flex items-end gap-2 md:block">
-          <div className="min-w-0 flex-1">
-            <Eyebrow htmlFor="filter-month">When</Eyebrow>
-            <Select
-              value={current.month ?? NEXT_FOUR_WEEKS}
-              items={[{ value: NEXT_FOUR_WEEKS, label: "Next four weeks" }, ...months]}
-              onValueChange={(value) => navigate({ ...current, month: value === NEXT_FOUR_WEEKS ? null : value })}
-            >
-              <SelectTrigger id="filter-month" className="w-full bg-background font-semibold md:w-48">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={NEXT_FOUR_WEEKS}>Next four weeks</SelectItem>
-                {months.map((m) => (
-                  <SelectItem key={m.value} value={m.value}>
-                    {m.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            onClick={() => setOpen((o) => !o)}
-            className="flex h-8 shrink-0 items-center gap-1.5 border border-input bg-background px-3 text-xs font-semibold uppercase tracking-[0.06em] md:hidden"
-          >
-            Filters
-            {narrowing > 0 && (
-              <span className="bg-foreground px-1.5 text-xs text-background">{narrowing}</span>
-            )}
-          </button>
-        </div>
+        {/* Phones: the filters sit behind one toggle that says how many are active. */}
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((o) => !o)}
+          className="flex h-9 w-full items-center gap-2 border border-input bg-background px-3 text-xs font-semibold uppercase tracking-[0.06em] md:hidden"
+        >
+          Filter by venue or artist
+          {narrowing > 0 && <span className="bg-foreground px-1.5 text-xs text-background">{narrowing}</span>}
+          <span aria-hidden="true" className={`ml-auto transition-transform ${open ? "rotate-90" : ""}`}>
+            ›
+          </span>
+        </button>
 
         <div id={panelId} className={`${open ? "flex" : "hidden"} min-w-0 flex-1 flex-col gap-3 md:flex md:flex-row`}>
           <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
