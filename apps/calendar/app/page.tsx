@@ -10,7 +10,7 @@ import { parseCalendarFilters, toShowsQuery, type CalendarFilters } from "@/lib/
 import { readLayoutChoice, type LayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { FilterBar } from "@/app/_prototype/filter-bar";
-import { padWithFakeVenues } from "@/app/_prototype/stress";
+import { stressedCalendar } from "@/app/_prototype/stress";
 import { artistFacet, venueFacet } from "@/app/_prototype/facets";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
@@ -76,17 +76,33 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
     getMetroOrNull(),
   ]);
 
-  // Fake venues match no real venue or artist filter, so they're only added to an unfiltered view.
-  const narrowed = filters.venueIds.length > 0 || filters.artistIds.length > 0;
-  const shows = choice.stress && !narrowed ? padWithFakeVenues(realShows, start, end) : realShows;
-  const venueCount = new Set(shows.map((s) => s.venue.id)).size;
-
   // PROTOTYPE B2: progressive filtering (app/_prototype/facets.ts). Each picker
   // counts the shows that match every OTHER filter, so it needs the show list
   // without its own filter. With nothing picked in a picker, that is just the
   // main response; otherwise one extra request.
-  const [forVenues, forArtists] =
-    choice.layout === "agenda2"
+  //
+  // With +30 on, the fake venues and artists take part in the filters too, so
+  // the filtering happens on the padded list instead of in the API
+  // (stressedCalendar in app/_prototype/stress.ts), from the window's shows
+  // with no venue or artist filter.
+  const narrowed = filters.venueIds.length > 0 || filters.artistIds.length > 0;
+  const stressed = choice.stress
+    ? stressedCalendar({
+        base: narrowed ? (await getShows(toShowsQuery({ ...filters, venueIds: [], artistIds: [] }))).shows : realShows,
+        start,
+        end,
+        venueIds: filters.venueIds,
+        artistIds: filters.artistIds,
+        venues,
+        artists,
+      })
+    : null;
+  const shows = stressed?.shows ?? realShows;
+  const venueCount = new Set(shows.map((s) => s.venue.id)).size;
+
+  const [forVenues, forArtists] = stressed
+    ? [stressed.forVenues, stressed.forArtists]
+    : choice.layout === "agenda2"
       ? await Promise.all([
           filters.venueIds.length > 0 ? getShows(toShowsQuery({ ...filters, venueIds: [] })).then((r) => r.shows) : realShows,
           filters.artistIds.length > 0 ? getShows(toShowsQuery({ ...filters, artistIds: [] })).then((r) => r.shows) : realShows,
@@ -104,8 +120,8 @@ async function CalendarBody({ filters, choice }: { filters: CalendarFilters; cho
         <>
           <FilterBar
             filters={filters}
-            venues={venueFacet(forVenues, venues, filters.venueIds)}
-            artists={artistFacet(forArtists, artists, filters.artistIds)}
+            venues={venueFacet(forVenues, stressed?.venues ?? venues, filters.venueIds)}
+            artists={artistFacet(forArtists, stressed?.artists ?? artists, filters.artistIds)}
             months={monthOptions(months, filters.month)}
           />
           {/* PROTOTYPE B2: the range plus what's in it, as one summary line. */}

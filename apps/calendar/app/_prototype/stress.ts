@@ -70,3 +70,53 @@ export function padWithFakeVenues(shows: ShowSummary[], start: string, end: stri
   }
   return out;
 }
+
+/**
+ * The calendar's data with +30 on, filters included. The fake venues and artists have to
+ * behave like real ones in the pickers, or the "30 venues" study only tests the calendar and
+ * not the filters (the pickers would still list the sample data's 4 venues and 10 artists).
+ * The API knows nothing about fake ids, so with +30 on the filtering happens HERE, on the
+ * padded list, using the API's own rules: OR within a picker, AND across pickers
+ * (api-contract.md). `base` must be the window's shows with NO venue or artist filter.
+ *
+ * Returns what page.tsx needs: the shows to draw, the lists each picker counts against
+ * (every other filter applied, its own not: facets.ts), and the option lists with the fake
+ * venues and artists merged in, alphabetically, like the API's.
+ */
+export function stressedCalendar({
+  base,
+  start,
+  end,
+  venueIds,
+  artistIds,
+  venues,
+  artists,
+}: {
+  base: ShowSummary[];
+  start: string;
+  end: string;
+  venueIds: number[];
+  artistIds: number[];
+  venues: { id: number; name: string }[];
+  artists: { id: number; name: string }[];
+}) {
+  const padded = padWithFakeVenues(base, start, end);
+  const inVenues = (s: ShowSummary) => venueIds.length === 0 || venueIds.includes(s.venue.id);
+  const inArtists = (s: ShowSummary) => artistIds.length === 0 || s.lineup.some((e) => artistIds.includes(e.artist.id));
+
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "en-US");
+  const allVenues = new Map(venues.map((v) => [v.id, v]));
+  const allArtists = new Map(artists.map((a) => [a.id, a]));
+  for (const s of padded) {
+    if (!allVenues.has(s.venue.id)) allVenues.set(s.venue.id, s.venue);
+    for (const e of s.lineup) if (!allArtists.has(e.artist.id)) allArtists.set(e.artist.id, e.artist);
+  }
+
+  return {
+    shows: padded.filter((s) => inVenues(s) && inArtists(s)),
+    forVenues: padded.filter(inArtists),
+    forArtists: padded.filter(inVenues),
+    venues: [...allVenues.values()].sort(byName),
+    artists: [...allArtists.values()].sort(byName),
+  };
+}
