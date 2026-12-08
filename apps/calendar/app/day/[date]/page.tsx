@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShowBlock } from "@/app/_components/show-block";
+import { readLayoutChoice } from "@/app/_prototype/layout-choice";
+import { NightPage } from "@/app/_prototype/night-page";
 import { getShows } from "@/lib/api";
 import { formatDayHeadingWithYear, formatShowTime } from "@/lib/dates";
 import { parseDateParam } from "@/lib/params";
@@ -49,6 +51,12 @@ export default async function DayPage(props: PageProps<"/day/[date]">) {
   // `start` and `end` are both the one day; the API's range is inclusive.
   // The string is what we send — the client never builds a JavaScript Date.
   const day = date.toString();
+
+  // PROTOTYPE: with variant B2 chosen, render the rethought night page instead.
+  const choice = await readLayoutChoice(search);
+  if (choice.layout === "agenda2") {
+    return <NightPage day={day} view={search.view === "venue" ? "venue" : "time"} stress={choice.stress} />;
+  }
   const { shows } = await getShows({ start: day, end: day });
 
   return (

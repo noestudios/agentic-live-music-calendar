@@ -4,7 +4,7 @@
  * of the 4 the sample data has.
  *
  * Deterministic (a seeded generator), so a screenshot today matches one taken
- * tomorrow. Fake ids start at 90000; their links go to 404 pages, which is fine
+ * tomorrow. Fake ids are large (date-based); their links go to 404 pages, which is fine
  * for a layout study.
  */
 import { Temporal } from "@js-temporal/polyfill";
@@ -32,11 +32,14 @@ function rng(seed: number) {
 }
 
 export function padWithFakeVenues(shows: ShowSummary[], start: string, end: string): ShowSummary[] {
-  const rand = rng(7);
   const out = [...shows];
-  let id = 90000;
   for (let d = Temporal.PlainDate.from(start); Temporal.PlainDate.compare(d, end) <= 0; d = d.add({ days: 1 })) {
     const date = d.toString();
+    // Seeded per DATE, not per window, so a night looks the same on the
+    // calendar and on its own night page. Ids are per date too.
+    const dayNumber = Number(date.replaceAll("-", "").slice(2)); // 2026-10-09 -> 261009
+    const rand = rng(dayNumber);
+    let id = dayNumber * 100;
     // Weekends are busy, Mondays are quiet: roughly what a real metro looks like (1 = Mon … 7 = Sun).
     const busy = d.dayOfWeek === 5 || d.dayOfWeek === 6 ? 26 : d.dayOfWeek === 4 ? 16 : d.dayOfWeek === 1 ? 3 : 9;
     const count = Math.max(0, Math.round(busy * (0.7 + rand() * 0.6)));

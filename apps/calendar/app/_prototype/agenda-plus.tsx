@@ -25,9 +25,10 @@ import type { CalendarRow } from "@/lib/calendar";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
 import { DayStripSync } from "./day-strip-sync";
+import { VenueMark } from "./venue-mark";
 
-const ACCENT_BG = "bg-[oklch(0.5_0.19_25)]";
-const ACCENT_TEXT = "text-[oklch(0.5_0.19_25)]";
+export const ACCENT_BG = "bg-[oklch(0.5_0.19_25)]";
+export const ACCENT_TEXT = "text-[oklch(0.5_0.19_25)]";
 const VISIBLE_SHOWS = 8;
 // The day strip's height; the date band sticks just below it, and jump
 // targets scroll to just below both (so the band is never hidden: WCAG 2.4.11).
@@ -36,7 +37,7 @@ const BAND_TOP = "top-16";
 
 const dayId = (date: string) => `day-${date}`;
 
-function parts(date: string) {
+export function parts(date: string) {
   const d = Temporal.PlainDate.from(date);
   return {
     weekday: d.toLocaleString("en-US", { weekday: "short" }),
@@ -85,9 +86,9 @@ function DayStrip({ rows }: { rows: CalendarRow[] }) {
 
 // ---- one day ------------------------------------------------------------------
 
-type TimeGroup = { label: string; shows: ShowSummary[] };
+export type TimeGroup = { label: string; shows: ShowSummary[] };
 
-function groupByTime(shows: ShowSummary[]): TimeGroup[] {
+export function groupByTime(shows: ShowSummary[]): TimeGroup[] {
   const groups: TimeGroup[] = [];
   for (const show of shows) {
     const label = formatShowTime(show.date, show.start_time) ?? "Time TBA";
@@ -98,7 +99,7 @@ function groupByTime(shows: ShowSummary[]): TimeGroup[] {
   return groups;
 }
 
-function ShowRow({ show }: { show: ShowSummary }) {
+export function ShowRow({ show }: { show: ShowSummary }) {
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
   return (
@@ -113,12 +114,13 @@ function ShowRow({ show }: { show: ShowSummary }) {
           </span>
         ))}
       </p>
-      <p className="mt-0.5 text-sm">
+      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
+        <VenueMark venue={show.venue} />
         <Link className="font-medium text-foreground/80 hover:underline" href={`/venue/${show.venue.id}`}>
           {show.venue.name}
         </Link>
-        {admission && <span className="text-muted-foreground"> · {admission}</span>}
-        <Link className="relative ml-2 text-muted-foreground underline hover:text-foreground" href={`/show/${show.id}`}>
+        {admission && <span className="text-muted-foreground">· {admission}</span>}
+        <Link className="relative ml-1 text-muted-foreground underline hover:text-foreground" href={`/show/${show.id}`}>
           Details<span className="sr-only"> for {lineup.map((e) => e.artist.name).join(", ")}</span>
         </Link>
       </p>
@@ -126,7 +128,7 @@ function ShowRow({ show }: { show: ShowSummary }) {
   );
 }
 
-function TimeGroups({ groups }: { groups: TimeGroup[] }) {
+export function TimeGroups({ groups }: { groups: TimeGroup[] }) {
   return (
     <ol>
       {groups.map((g) => (
@@ -155,22 +157,37 @@ function Day({ row }: { row: CalendarRow }) {
 
   return (
     <li id={dayId(row.date)} data-day={row.date} aria-current={row.isToday ? "date" : undefined} className="scroll-mt-16">
-      <h2
-        className={`sticky ${BAND_TOP} z-20 -mx-4 flex items-baseline gap-3 px-4 py-2.5 ${
+      {/* The band is a heading plus one link. The date itself is no longer a
+          link (a heading that navigates is easy to hit while scrolling); the
+          night page is reached deliberately, through "Open night". */}
+      <div
+        className={`sticky ${BAND_TOP} z-20 -mx-4 flex items-center gap-3 px-4 py-2.5 ${
           row.isToday ? `${ACCENT_BG} text-white` : "bg-foreground text-background"
         }`}
       >
-        <Link href={`/day/${row.date}`} className="flex items-baseline gap-2 hover:underline">
-          <span className="text-lg font-bold">{p.weekdayLong}</span>
+        <h2 className="flex items-baseline gap-2 whitespace-nowrap">
+          {/* Short weekday on phones, so the band (date, Today, count, Open night) stays one line. */}
+          <span className="text-lg font-bold">
+            <span className="sm:hidden">{p.weekday}</span>
+            <span className="max-sm:hidden">{p.weekdayLong}</span>
+          </span>
           <span className="text-lg font-normal opacity-80">
             {p.month} {p.day}
           </span>
-        </Link>
-        {row.isToday && <span className="rounded-sm bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
-        <span className="ml-auto text-sm opacity-80">
-          {shows.length} {shows.length === 1 ? "show" : "shows"}
+          {row.isToday && <span className="self-center rounded-sm bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
+        </h2>
+        <span className="ml-auto text-sm tabular-nums opacity-80">
+          {shows.length}
+          <span className="hidden sm:inline"> {shows.length === 1 ? "show" : "shows"}</span>
+          <span className="sr-only sm:hidden"> {shows.length === 1 ? "show" : "shows"}</span>
         </span>
-      </h2>
+        <Link
+          href={`/day/${row.date}`}
+          className="relative inline-flex min-h-7 shrink-0 items-center rounded-full bg-white/15 px-2.5 text-sm font-semibold hover:bg-white/25"
+        >
+          Open night ›<span className="sr-only">: {p.weekdayLong}, {p.month} {p.day}</span>
+        </Link>
+      </div>
       <div className="pb-4 pt-1">
         {shows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
         <TimeGroups groups={first} />

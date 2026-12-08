@@ -68,8 +68,11 @@ export default async function ShowPage(props: PageProps<"/show/[id]">) {
   return (
     <article>
       <p className="text-muted-foreground">
-        <Link className="underline" href={`/day/${show.date}`}>
-          {formatDayHeadingWithYear(show.date)}
+        {formatDayHeadingWithYear(show.date)}
+        {/* PROTOTYPE (B2): the night page as "what else is on that night?" (one link, not the date and this both) */}
+        {" · "}
+        <Link className="font-semibold text-foreground underline" href={`/day/${show.date}`}>
+          Everything on this night ›
         </Link>
       </p>
       <h1 className="mt-1 text-2xl font-semibold tracking-tight">{names || "Live music"}</h1>
