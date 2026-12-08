@@ -7,6 +7,9 @@ import { monthOptions } from "@/lib/calendar";
 import { formatDayHeading, metroTodayOrNull } from "@/lib/dates";
 import { getMetroOrNull } from "@/lib/metro";
 import { parseCalendarFilters, toShowsQuery, type CalendarFilters } from "@/lib/params";
+import { readLayoutChoice, type LayoutChoice } from "@/app/_prototype/layout-choice";
+import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
+import { padWithFakeVenues } from "@/app/_prototype/stress";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
 // from the API, laid out as dates -> venue columns -> show blocks.
@@ -21,7 +24,10 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   // The URL is the filter state (arch-initial.md §4). `searchParams` is a
   // Promise in Next 16, like `params`. parseCalendarFilters never throws:
   // junk in the URL is ignored, so `/?venue=abc` is just the calendar.
-  const filters = parseCalendarFilters(await searchParams);
+  const params = await searchParams;
+  const filters = parseCalendarFilters(params);
+  // PROTOTYPE: which layout variant to draw, and whether to add fake venues (app/_prototype).
+  const choice = await readLayoutChoice(params);
 
   return (
     <section>
@@ -44,8 +50,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           transition keeps the current calendar on screen (the header shows
           "Updating…") instead of flashing this skeleton. */}
       <Suspense fallback={<CalendarSkeleton />}>
-        <CalendarBody filters={filters} />
+        <CalendarBody filters={filters} choice={choice} />
       </Suspense>
+      <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
     </section>
   );
 }
@@ -53,14 +60,16 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 // Everything that waits on the API. Five independent requests, run
 // together rather than one after another. `getMetroOrNull` is the same
 // call the layout's footer makes, shared through React's `cache()`.
-async function CalendarBody({ filters }: { filters: CalendarFilters }) {
-  const [{ start, end, shows }, { venues }, { artists }, { months }, metro] = await Promise.all([
+async function CalendarBody({ filters, choice }: { filters: CalendarFilters; choice: LayoutChoice }) {
+  const [{ start, end, shows: realShows }, { venues }, { artists }, { months }, metro] = await Promise.all([
     getShows(toShowsQuery(filters)),
     getVenues(),
     getArtists(),
     getCalendarMonths(),
     getMetroOrNull(),
   ]);
+
+  const shows = choice.stress ? padWithFakeVenues(realShows, start, end) : realShows;
 
   // "Today" is the metro's date, not the server's (lib/dates.ts, B3-K1).
   // With no metro, or a timezone we can't use, no row is marked — better
@@ -88,7 +97,7 @@ async function CalendarBody({ filters }: { filters: CalendarFilters }) {
 
       {/* The calendar, or one of two empty-state messages. Its own synchronous
           component so it can be tested (B5-D1); this async body only fetches. */}
-      <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} />
+      <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} />
     </>
   );
 }

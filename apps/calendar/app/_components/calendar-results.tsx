@@ -3,6 +3,10 @@ import { groupCalendar } from "@/lib/calendar";
 import { hasActiveFilters, type CalendarFilters } from "@/lib/calendar-href";
 import type { ShowSummary } from "@/lib/types";
 import { CalendarGrid } from "./calendar-grid";
+import { AgendaList } from "@/app/_prototype/agenda-list";
+import type { Layout } from "@/app/_prototype/layout-choice";
+import { ScrollCues } from "@/app/_prototype/scroll-cues";
+import { WrapGrid } from "@/app/_prototype/wrap-grid";
 
 /**
  * What the home page shows once its shows have arrived: the calendar, or one
@@ -27,12 +31,14 @@ export function CalendarResults({
   shows,
   today,
   filters,
+  layout = "current",
 }: {
   start: string;
   end: string;
   shows: ShowSummary[];
   today: string | null;
   filters: CalendarFilters;
+  layout?: Layout;
 }) {
   if (shows.length === 0) {
     return hasActiveFilters(filters) ? (
@@ -50,5 +56,10 @@ export function CalendarResults({
       <p className="mt-6">No shows listed for these dates.</p>
     );
   }
-  return <CalendarGrid rows={groupCalendar({ start, end, shows, today })} />;
+  const rows = groupCalendar({ start, end, shows, today });
+  // PROTOTYPE: layout variants (app/_prototype). "current" is the unchanged grid.
+  if (layout === "wrap") return <WrapGrid rows={rows} />;
+  if (layout === "agenda") return <AgendaList rows={rows} />;
+  if (layout === "scroll") return <ScrollCues rows={rows} />;
+  return <CalendarGrid rows={rows} />;
 }
