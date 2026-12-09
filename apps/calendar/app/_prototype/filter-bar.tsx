@@ -84,7 +84,7 @@ export function FilterBar({
   const active = hasActiveFilters(current) || currentScenes.length > 0;
 
   return (
-    <div aria-busy={isPending} className="mt-6 border bg-muted p-4">
+    <div aria-busy={isPending} className="border bg-muted p-4">
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         {/* Phones: the filters sit behind one toggle that says how many are active. */}
         <button
