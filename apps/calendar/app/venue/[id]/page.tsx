@@ -5,7 +5,8 @@ import { CalendarGrid } from "@/app/_components/calendar-grid";
 import { DetailRow } from "@/app/_components/detail-row";
 import { JsonLd } from "@/app/_components/json-ld";
 import { RemoteImage } from "@/app/_components/remote-image";
-import { VenueView } from "@/app/_prototype/detail-pages";
+import { FakeNote, VenueView } from "@/app/_prototype/detail-pages";
+import { fakeShowsFor, fakeVenue } from "@/app/_prototype/fake-records";
 import { readLayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { WindowNav } from "@/app/_components/window-nav";
@@ -37,7 +38,9 @@ export async function generateMetadata(props: PageProps<"/venue/[id]">): Promise
   const { id: rawId } = await props.params;
   const id = parseIdParam(rawId);
   if (id === null) return { title: "Venue" };
-  const venue = await getVenue(id);
+  // PROTOTYPE: with +30 on, a made-up venue (fake-records.ts) has a title too.
+  const { stress } = await readLayoutChoice(await props.searchParams);
+  const venue = (await getVenue(id)) ?? (stress ? fakeVenue(id, await getMetroOrNull()) : null);
   if (venue === null) return { title: "Venue" };
   return {
     title: venue.name,
@@ -72,13 +75,21 @@ export default async function VenuePage(props: PageProps<"/venue/[id]">) {
   // a missing venue costs one harmless, empty shows request, and
   // `notFound()` throws, so it must not sit inside a try/catch or a
   // promise chain.
-  const [venue, { start, end, shows }, metro, site] = await Promise.all([
+  const [real, served, metro, site, choice] = await Promise.all([
     getVenue(id),
     getShows({ venueIds: [id], start: from ?? undefined }),
     getMetroOrNull(),
     getSiteContext(),
+    readLayoutChoice(search),
   ]);
+  // PROTOTYPE: with +30 on, an id the API doesn't know may be one of the study's made-up venues
+  // (fake-records.ts). Its shows are the made-up ones in the window the API chose: the API still
+  // answers with start and end for a venue it has no shows for, so "the server owns now" holds.
+  const fake = real === null && choice.stress ? fakeVenue(id, metro) : null;
+  const venue = real ?? fake;
   if (venue === null) notFound();
+  const { start, end } = served;
+  const shows = fake ? fakeShowsFor({ venueId: id }, start, end) : served.shows;
 
   // "Today" is the metro's date (lib/dates.ts); none if the zone is unusable.
   const today = (metro && metroTodayOrNull(metro.timezone)?.toString()) ?? null;
@@ -86,13 +97,14 @@ export default async function VenuePage(props: PageProps<"/venue/[id]">) {
   // through the one http(s)-only rule; a rejected one renders no row.
   // PROTOTYPE: with variant B2 chosen, draw the restyled page (app/_prototype/detail-pages.tsx).
   // The data, metadata and JSON-LD stay here.
-  const choice = await readLayoutChoice(search);
   if (choice.layout === "agenda2") {
     return (
       <>
+        {fake && <FakeNote kind="venue" />}
         <VenueView venue={venue} shows={inNightOrder(shows)} start={start} end={end} isDefault={from === null} today={today} />
         <LayoutSwitcher layout="agenda2" stress={choice.stress} />
-        {shows.length > 0 && (
+        {/* A made-up venue gets no JSON-LD: structured data is for search engines. */}
+        {!fake && shows.length > 0 && (
           <JsonLd
             data={shows.map((show) =>
               showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin }),
@@ -111,6 +123,7 @@ export default async function VenuePage(props: PageProps<"/venue/[id]">) {
   // is a boolean where `false` is an ANSWER, so it is compared with `!= null`.
   return (
     <section>
+      {fake && <FakeNote kind="venue" />}
       <h1 className="text-2xl font-semibold tracking-tight">{venue.name}</h1>
       <div className="mt-4 flex flex-wrap items-start gap-6">
         <RemoteImage src={venue.photo_url} alt={`Photo of ${venue.name}`} />
@@ -194,11 +207,13 @@ export default async function VenuePage(props: PageProps<"/venue/[id]">) {
           <CalendarGrid rows={groupCalendar({ start, end, shows, today })} />
           {/* The events in the window on display, each located at this
               venue's address. Nothing at all when there are none. */}
-          <JsonLd
-            data={shows.map((show) =>
-              showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin }),
-            )}
-          />
+          {!fake && (
+            <JsonLd
+              data={shows.map((show) =>
+                showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin }),
+              )}
+            />
+          )}
         </>
       )}
     </section>

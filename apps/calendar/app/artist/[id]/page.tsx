@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DetailRow } from "@/app/_components/detail-row";
 import { RemoteImage } from "@/app/_components/remote-image";
-import { ArtistView } from "@/app/_prototype/detail-pages";
+import { ArtistView, FakeNote } from "@/app/_prototype/detail-pages";
+import { fakeArtist, fakeShowsFor } from "@/app/_prototype/fake-records";
 import { readLayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { ShowBlock } from "@/app/_components/show-block";
@@ -20,7 +21,9 @@ export async function generateMetadata(props: PageProps<"/artist/[id]">): Promis
   const { id: rawId } = await props.params;
   const id = parseIdParam(rawId);
   if (id === null) return { title: "Artist" };
-  const artist = await getArtist(id);
+  // PROTOTYPE: with +30 on, a made-up artist (fake-records.ts) has a title too.
+  const { stress } = await readLayoutChoice(await props.searchParams);
+  const artist = (await getArtist(id)) ?? (stress ? fakeArtist(id) : null);
   return { title: artist?.name ?? "Artist" };
 }
 
@@ -42,20 +45,33 @@ export default async function ArtistPage(props: PageProps<"/artist/[id]">) {
   const id = parseIdParam(rawId);
   if (id === null) notFound();
 
-  const [artist, { start, shows }] = await Promise.all([
+  const [real, upcoming, choice] = await Promise.all([
     getArtist(id),
     getShows({ artistIds: [id], upcoming: true }),
+    props.searchParams.then(readLayoutChoice),
   ]);
+  // PROTOTYPE: with +30 on, an id the API doesn't know may be one of the study's made-up artists
+  // (fake-records.ts). Made-up shows exist for any date, so "every upcoming show" has no end;
+  // the page lists the ones in the calendar's default window, which the API chooses (asking with
+  // no dates at all), so this page still does no date arithmetic of its own.
+  const fake = real === null && choice.stress ? fakeArtist(id) : null;
+  const artist = real ?? fake;
   if (artist === null) notFound();
+  let { start, shows } = upcoming;
+  if (fake) {
+    const served = await getShows({});
+    start = served.start;
+    shows = fakeShowsFor({ artistId: id }, served.start, served.end);
+  }
 
   // PROTOTYPE: with variant B2 chosen, draw the restyled page (app/_prototype/detail-pages.tsx).
   // It also needs the metro's today, to mark "Tonight" in the list (cached: no extra request).
-  const choice = await readLayoutChoice(await props.searchParams);
   if (choice.layout === "agenda2") {
     const metro = await getMetroOrNull();
     const today = (metro && metroTodayOrNull(metro.timezone)?.toString()) ?? null;
     return (
       <>
+        {fake && <FakeNote kind="artist" />}
         <ArtistView artist={artist} shows={inNightOrder(shows)} start={start} today={today} />
         <LayoutSwitcher layout="agenda2" stress={choice.stress} />
       </>
@@ -71,6 +87,7 @@ export default async function ArtistPage(props: PageProps<"/artist/[id]">) {
   // renders nothing — not a labelled blank (api-contract.md §6).
   return (
     <section>
+      {fake && <FakeNote kind="artist" />}
       <h1 className="text-2xl font-semibold tracking-tight">{artist.name}</h1>
       <div className="mt-4 flex flex-wrap items-start gap-6">
         <RemoteImage src={artist.photo_url} alt={`Photo of ${artist.name}`} />

@@ -364,6 +364,13 @@ export function VenueView({
   const website = httpUrlOrNull(venue.website);
   const calendarUrl = httpUrlOrNull(venue.calendar_url);
   const type = venue.venue_type ? VENUE_TYPE_LABELS[venue.venue_type] : null;
+  // No "About" column at all when there is nothing to put in it (a sparse listing, or a made-up
+  // venue): an empty heading reads as a broken page. The artist page does the same.
+  const hasFacts = Boolean(
+    venue.address || type || venue.age_restriction || venue.serves_alcohol != null || venue.setting ||
+      venue.seating || venue.phone_numbers?.length || venue.emails?.length || website || calendarUrl ||
+      usableImage(venue.photo_url),
+  );
 
   return (
     <article>
@@ -387,7 +394,7 @@ export function VenueView({
         }
       />
 
-      <div className="mt-12 grid gap-12 md:grid-cols-[1fr_18rem]">
+      <div className={`mt-12 grid gap-12 ${hasFacts ? "md:grid-cols-[1fr_18rem]" : ""}`}>
         <section aria-labelledby="shows" className="min-w-0">
           <h2 id="shows" className={H2}>
             Shows
@@ -402,53 +409,55 @@ export function VenueView({
           </div>
         </section>
 
-        <aside aria-labelledby="about">
-          <h2 id="about" className={`${H2} mb-3`}>
-            About
-          </h2>
-          <Photo src={venue.photo_url} alt={`Photo of ${venue.name}`} />
-          <Facts>
-            {venue.address && (
-              <Fact label="Address">
-                <OutLink href={mapsUrl(venue.address)}>{venue.address}</OutLink>
-              </Fact>
-            )}
-            {type && <Fact label="Type">{type}</Fact>}
-            {venue.age_restriction && <Fact label="Ages">{AGE_LABELS[venue.age_restriction]}</Fact>}
-            {venue.serves_alcohol != null && <Fact label="Alcohol">{alcoholLabel(venue.serves_alcohol)}</Fact>}
-            {venue.setting && <Fact label="Setting">{SETTING_LABELS[venue.setting]}</Fact>}
-            {venue.seating && <Fact label="Seating">{SEATING_LABELS[venue.seating]}</Fact>}
-            {venue.phone_numbers && venue.phone_numbers.length > 0 && (
-              <Fact label="Phone">
-                {venue.phone_numbers.map((phone, i) => (
-                  <a key={`${i}:${phone}`} className={`${TEXT_LINK} block`} href={`tel:${phone}`}>
-                    {phone}
-                  </a>
-                ))}
-              </Fact>
-            )}
-            {venue.emails && venue.emails.length > 0 && (
-              <Fact label="Email">
-                {venue.emails.map((email, i) => (
-                  <a key={`${i}:${email}`} className={`${TEXT_LINK} block`} href={`mailto:${email}`}>
-                    {email}
-                  </a>
-                ))}
-              </Fact>
-            )}
-            {website && (
-              <Fact label="Website">
-                <OutLink href={website}>{hostOf(website)}</OutLink>
-              </Fact>
-            )}
-            {/* The page the agent reads: shown so readers can check the source themselves. */}
-            {calendarUrl && (
-              <Fact label="Calendar">
-                <OutLink href={calendarUrl}>{hostOf(calendarUrl)}</OutLink>
-              </Fact>
-            )}
-          </Facts>
-        </aside>
+        {hasFacts && (
+          <aside aria-labelledby="about">
+            <h2 id="about" className={`${H2} mb-3`}>
+              About
+            </h2>
+            <Photo src={venue.photo_url} alt={`Photo of ${venue.name}`} />
+            <Facts>
+              {venue.address && (
+                <Fact label="Address">
+                  <OutLink href={mapsUrl(venue.address)}>{venue.address}</OutLink>
+                </Fact>
+              )}
+              {type && <Fact label="Type">{type}</Fact>}
+              {venue.age_restriction && <Fact label="Ages">{AGE_LABELS[venue.age_restriction]}</Fact>}
+              {venue.serves_alcohol != null && <Fact label="Alcohol">{alcoholLabel(venue.serves_alcohol)}</Fact>}
+              {venue.setting && <Fact label="Setting">{SETTING_LABELS[venue.setting]}</Fact>}
+              {venue.seating && <Fact label="Seating">{SEATING_LABELS[venue.seating]}</Fact>}
+              {venue.phone_numbers && venue.phone_numbers.length > 0 && (
+                <Fact label="Phone">
+                  {venue.phone_numbers.map((phone, i) => (
+                    <a key={`${i}:${phone}`} className={`${TEXT_LINK} block`} href={`tel:${phone}`}>
+                      {phone}
+                    </a>
+                  ))}
+                </Fact>
+              )}
+              {venue.emails && venue.emails.length > 0 && (
+                <Fact label="Email">
+                  {venue.emails.map((email, i) => (
+                    <a key={`${i}:${email}`} className={`${TEXT_LINK} block`} href={`mailto:${email}`}>
+                      {email}
+                    </a>
+                  ))}
+                </Fact>
+              )}
+              {website && (
+                <Fact label="Website">
+                  <OutLink href={website}>{hostOf(website)}</OutLink>
+                </Fact>
+              )}
+              {/* The page the agent reads: shown so readers can check the source themselves. */}
+              {calendarUrl && (
+                <Fact label="Calendar">
+                  <OutLink href={calendarUrl}>{hostOf(calendarUrl)}</OutLink>
+                </Fact>
+              )}
+            </Facts>
+          </aside>
+        )}
       </div>
     </article>
   );
@@ -532,5 +541,19 @@ export function ArtistView({
         )}
       </div>
     </article>
+  );
+}
+
+// ---- made-up records ------------------------------------------------------------------
+
+/**
+ * Says plainly that a page is built from the +30 study's made-up data (fake-records.ts), so
+ * nobody reviewing the prototype mistakes an empty address or a missing website for a real gap.
+ */
+export function FakeNote({ kind }: { kind: "show" | "venue" | "artist" }) {
+  return (
+    <p className="mb-8 border border-dashed px-3 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+      Made-up {kind} from the +30 study · not real data
+    </p>
   );
 }

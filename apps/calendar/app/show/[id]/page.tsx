@@ -4,7 +4,8 @@ import { notFound } from "next/navigation";
 import { DetailRow } from "@/app/_components/detail-row";
 import { JsonLd } from "@/app/_components/json-ld";
 import { RemoteImage } from "@/app/_components/remote-image";
-import { ShowView } from "@/app/_prototype/detail-pages";
+import { FakeNote, ShowView } from "@/app/_prototype/detail-pages";
+import { fakeShow, fakeVenue } from "@/app/_prototype/fake-records";
 import { readLayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { getShow, getVenue } from "@/lib/api";
@@ -29,7 +30,9 @@ export async function generateMetadata(props: PageProps<"/show/[id]">): Promise<
   const { id: rawId } = await props.params;
   const id = parseIdParam(rawId);
   if (id === null) return { title: "Show" };
-  const show = await getShow(id);
+  // PROTOTYPE: with +30 on, a made-up show (fake-records.ts) has a title too.
+  const { stress } = await readLayoutChoice(await props.searchParams);
+  const show = (await getShow(id)) ?? (stress ? fakeShow(id) : null);
   if (show === null) return { title: "Show" };
   const names = orderedLineup(show.lineup).map((entry) => entry.artist.name).join(", ");
   return { title: `${names || "Live music"} at ${show.venue.name}, ${formatDayHeadingWithYear(show.date)}` };
@@ -50,20 +53,32 @@ export default async function ShowPage(props: PageProps<"/show/[id]">) {
   const id = parseIdParam(rawId);
   if (id === null) notFound();
 
-  const [show, metro, site] = await Promise.all([getShow(id), getMetroOrNull(), getSiteContext()]);
+  const [real, metro, site, choice] = await Promise.all([
+    getShow(id),
+    getMetroOrNull(),
+    getSiteContext(),
+    props.searchParams.then(readLayoutChoice),
+  ]);
+  // PROTOTYPE: with +30 on, an id the API doesn't know may be one of the study's made-up shows,
+  // rebuilt from the id alone (fake-records.ts). Off, it stays the 404 it really is.
+  const fake = real === null && choice.stress ? fakeShow(id) : null;
+  const show = real ?? fake;
   if (show === null) notFound();
   // A venue deleted between the two calls renders the page without an
   // address; it is not a reason to 404 a show we do have.
-  const venue = await getVenue(show.venue.id);
+  const venue = fake ? fakeVenue(show.venue.id, metro) : await getVenue(show.venue.id);
 
   // PROTOTYPE: with variant B2 chosen, draw the restyled page (app/_prototype/detail-pages.tsx).
   // The data, metadata and JSON-LD stay here.
-  const jsonLd = <JsonLd data={showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin })} />;
-  const choice = await readLayoutChoice(await props.searchParams);
+  // A made-up show gets no JSON-LD: structured data is for search engines, and this isn't real.
+  const jsonLd = fake ? null : (
+    <JsonLd data={showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin })} />
+  );
   if (choice.layout === "agenda2") {
     const today = (metro && metroTodayOrNull(metro.timezone)?.toString()) ?? null;
     return (
       <>
+        {fake && <FakeNote kind="show" />}
         <ShowView show={show} venue={venue} today={today} />
         <LayoutSwitcher layout="agenda2" stress={choice.stress} />
         {jsonLd}
@@ -85,6 +100,7 @@ export default async function ShowPage(props: PageProps<"/show/[id]">) {
   // where `false` is an answer, hence `!= null`.
   return (
     <article>
+      {fake && <FakeNote kind="show" />}
       <p className="text-muted-foreground">
         {formatDayHeadingWithYear(show.date)}
         {/* PROTOTYPE (B2): the night page as "what else is on that night?" (one link, not the date and this both) */}
@@ -166,7 +182,7 @@ export default async function ShowPage(props: PageProps<"/show/[id]">) {
         )}
       </dl>
 
-      <JsonLd data={showJsonLd(show, { venue, timeZone: metro?.timezone ?? null, origin: site.origin })} />
+      {jsonLd}
     </article>
   );
 }
