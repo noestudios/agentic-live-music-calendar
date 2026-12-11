@@ -30,6 +30,7 @@ import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
 import { DayFold, openDay } from "./day-fold";
 import { DayStripSync } from "./day-strip-sync";
+import { OpenOnJump } from "./open-on-jump";
 import { showHeading } from "./kinds";
 import { PosterThumb } from "./poster-thumb";
 import { startLetter } from "./venue-order";
@@ -396,6 +397,8 @@ export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
 
   return (
     <div className="mt-6">
+      {/* Jumping to a folded day opens it (phones). */}
+      <OpenOnJump />
       {/* The strip and its two quick jumps share one sticky bar. The jumps sit OUTSIDE
           DayStripSync, so its edge fades and week arrows don't cover them, and they stay put
           while the dates scroll. */}
