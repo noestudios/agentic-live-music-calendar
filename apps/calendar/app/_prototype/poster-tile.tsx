@@ -15,6 +15,7 @@ import Link from "next/link";
 import { RemoteImage } from "@/app/_components/remote-image";
 import { formatShowTime } from "@/lib/dates";
 import { orderedLineup } from "@/lib/show-format";
+import { showHeading } from "./kinds";
 import type { ShowSummary } from "@/lib/types";
 import { markColor, VenueMark } from "./venue-mark";
 
@@ -28,7 +29,8 @@ export function usableImage(url: string | null | undefined) {
 }
 
 export function PosterTile({ show }: { show: ShowSummary }) {
-  const names = orderedLineup(show.lineup).map((e) => e.artist.name);
+  // The night's own name stands in when no artist is named (kinds.ts).
+  const names = showHeading(show, orderedLineup(show.lineup).map((e) => e.artist.name)).heading;
   const time = formatShowTime(show.date, show.start_time);
   const label = `${names.join(", ")} at ${show.venue.name}${time ? `, ${time}` : ""}`;
 
@@ -48,7 +50,7 @@ export function PosterTile({ show }: { show: ShowSummary }) {
 // in the venue's color. Used inside PosterTile's link, and on its own on the show page, where
 // it is the show's picture rather than a way in (so: no link, no hover ring).
 export function FlyerArt({ show, alt }: { show: ShowSummary; alt?: string }) {
-  const names = orderedLineup(show.lineup).map((e) => e.artist.name);
+  const { heading: names, tag } = showHeading(show, orderedLineup(show.lineup).map((e) => e.artist.name));
   const time = formatShowTime(show.date, show.start_time);
   const image = usableImage(show.image_url);
   return (
@@ -65,7 +67,10 @@ export function FlyerArt({ show, alt }: { show: ShowSummary; alt?: string }) {
           style={{ backgroundColor: markColor(show.venue.id) }}
           className="flex size-full flex-col justify-between p-3 text-white"
         >
-          <p className="text-[10px] font-semibold uppercase tracking-widest opacity-80">{time ?? "Time TBA"}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-widest opacity-80">
+            {time ?? "Time TBA"}
+            {tag && ` · ${tag}`}
+          </p>
           <p className="line-clamp-4 text-lg font-black uppercase leading-[1.05] tracking-tight [overflow-wrap:anywhere] sm:text-xl">
             {names.join(" · ")}
           </p>

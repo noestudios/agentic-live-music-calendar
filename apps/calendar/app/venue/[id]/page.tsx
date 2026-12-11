@@ -102,7 +102,7 @@ export default async function VenuePage(props: PageProps<"/venue/[id]">) {
       <>
         {fake && <FakeNote kind="venue" />}
         <VenueView venue={venue} shows={inNightOrder(shows)} start={start} end={end} isDefault={from === null} today={today} />
-        <LayoutSwitcher layout="agenda2" stress={choice.stress} />
+        <LayoutSwitcher layout="agenda2" scale={choice.scale} />
         {/* A made-up venue gets no JSON-LD: structured data is for search engines. */}
         {!fake && shows.length > 0 && (
           <JsonLd

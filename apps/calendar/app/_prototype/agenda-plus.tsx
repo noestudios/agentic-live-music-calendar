@@ -25,6 +25,7 @@ import type { CalendarRow } from "@/lib/calendar";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
 import { DayStripSync } from "./day-strip-sync";
+import { showHeading } from "./kinds";
 import { VenueMark } from "./venue-mark";
 
 export const ACCENT_BG = "bg-[oklch(0.5_0.19_25)]";
@@ -128,6 +129,10 @@ export function ShowRow({
   const visibleTime = formatShowTime(show.date, show.start_time) ?? "Time TBA";
   // With a scene picked, page.tsx tags each show with why it matched (scenes.ts).
   const match = (show as ShowSummary & { protoMatch?: string }).protoMatch;
+  // What the big line says (kinds.ts): the artists, or the night's own name when it has one
+  // ("Soul Night", "Open Mic"), with the kind as a tag when it is not music. A night with a
+  // name and no artist says so, so the row never reads as a listing with something missing.
+  const { heading, hosts, tag, noActs } = showHeading(show, lineup.map((e) => e.artist.name));
   return (
     <li className="min-w-0">
       <Link
@@ -135,19 +140,31 @@ export function ShowRow({
         className="group relative -mx-2 flex items-start gap-3 px-2 py-3 [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
       >
         <span className="min-w-0 flex-1">
+          {tag && (
+            <span className="mb-1 inline-block border border-foreground/50 px-1.5 text-[11px] font-semibold uppercase leading-5 tracking-[0.06em]">
+              {tag}
+              <span className="sr-only">: </span>
+            </span>
+          )}
           <span className="block text-base font-semibold leading-snug underline-offset-4 group-hover:underline">
-            {lineup.map((entry, i) => (
-              <span key={entry.artist.id}>
+            {heading.map((name, i) => (
+              <span key={name}>
                 {i > 0 && (
                   <>
                     <span aria-hidden="true" className="font-normal text-muted-foreground"> · </span>
                     <span className="sr-only">, </span>
                   </>
                 )}
-                {entry.artist.name}
+                {name}
               </span>
             ))}
           </span>
+          {(hosts.length > 0 || noActs) && (
+            <span className="block text-sm text-muted-foreground">
+              <span className="sr-only">, </span>
+              {hosts.length > 0 ? `Hosted by ${hosts.join(", ")}` : "No acts named"}
+            </span>
+          )}
           <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
             {withTime && (
               <span className="tabular-nums">

@@ -17,6 +17,7 @@ import { calendarHref, MoreDates } from "@/app/_prototype/more-dates";
 import { Headline } from "@/app/_prototype/headline";
 import type { ProtoState } from "@/app/_prototype/proto-href";
 import { filterByScene, isUntagged, parseScenes, sceneFacet, sceneLabel, sceneMatch } from "@/app/_prototype/scenes";
+import { filterByKind, kindFacet, notMusicSummary, parseKinds } from "@/app/_prototype/kinds";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
 // from the API, laid out as dates -> venue columns -> show blocks.
@@ -40,7 +41,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
   const from = choice.layout === "agenda2" && filters.month === null ? parseFromParam(params.from) : null;
   // PROTOTYPE B2: the scene filter (scenes.ts), and whether untagged shows are included in it.
   const scenes = choice.layout === "agenda2" ? parseScenes(params.scene) : [];
-  const state: ProtoState = { from, scenes, untagged: params.untagged === "1" };
+  // PROTOTYPE B2: the kind filter (kinds.ts): music, open mics, comedy, karaoke.
+  const kinds = choice.layout === "agenda2" ? parseKinds(params.kind) : [];
+  const state: ProtoState = { from, kinds, scenes, untagged: params.untagged === "1" };
 
   return (
     <section>
@@ -66,7 +69,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       <Suspense fallback={<CalendarSkeleton />}>
         <CalendarBody filters={filters} choice={choice} state={state} />
       </Suspense>
-      <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
+      <LayoutSwitcher layout={choice.layout} scale={choice.scale} />
     </section>
   );
 }
@@ -77,6 +80,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 async function CalendarBody({ filters, choice, state }: { filters: CalendarFilters; choice: LayoutChoice; state: ProtoState }) {
   const { from } = state;
   const scenes = parseScenes(state.scenes);
+  const kinds = parseKinds(state.kinds);
   // With `from`, the API is sent only a start and fills the end (api-contract.md, "Open-ended ranges").
   const query = (f: CalendarFilters) => (from ? { ...toShowsQuery(f), start: from } : toShowsQuery(f));
   const [{ start, end, shows: realShows }, { venues }, { artists }, { months }, metro] = await Promise.all([
@@ -106,12 +110,19 @@ async function CalendarBody({ filters, choice, state }: { filters: CalendarFilte
         artistIds: filters.artistIds,
         venues,
         artists,
+        big: choice.scale === 200,
       })
     : null;
   // PROTOTYPE B2: the scene filter runs last, on whatever the venue and artist filters left
   // (AND across pickers). Its own picker counts against the list before it (facets.ts's rule).
   // Each matching show carries the reason it matched, for its row ("via Dust Signals").
-  const beforeScenes = stressed?.shows ?? realShows;
+  //
+  // The kind filter (kinds.ts) sits beside it and follows the same rule: `beforeKinds` has
+  // every filter but the two of them, each picker counts against the list WITHOUT its own
+  // filter, and the list that is drawn has both.
+  const beforeKinds = stressed?.shows ?? realShows;
+  const beforeScenes = filterByKind(beforeKinds, kinds);
+  const forKinds = filterByScene(beforeKinds, scenes, state.untagged);
   const shows = filterByScene(beforeScenes, scenes, state.untagged).map((s) => {
     const m = sceneMatch(s, scenes);
     return m ? { ...s, protoMatch: `${sceneLabel(m.slug)} · via ${m.via}` } : s;
@@ -128,8 +139,11 @@ async function CalendarBody({ filters, choice, state }: { filters: CalendarFilte
           filters.artistIds.length > 0 ? getShows(query({ ...filters, artistIds: [] })).then((r) => r.shows) : realShows,
         ])
       : [realShows, realShows];
-  const forVenues = filterByScene(forVenuesAll, scenes, state.untagged);
-  const forArtists = filterByScene(forArtistsAll, scenes, state.untagged);
+  const forVenues = filterByScene(filterByKind(forVenuesAll, kinds), scenes, state.untagged);
+  const forArtists = filterByScene(filterByKind(forArtistsAll, kinds), scenes, state.untagged);
+  // "As long as we know they aren't music" (Ari, December 11, 2026): the summary line says
+  // how much of the list is something else.
+  const notMusic = notMusicSummary(shows);
 
   // "Today" is the metro's date, not the server's (lib/dates.ts, B3-K1).
   // With no metro, or a timezone we can't use, no row is marked — better
@@ -155,6 +169,7 @@ async function CalendarBody({ filters, choice, state }: { filters: CalendarFilte
             filters={filters}
             venues={venueFacet(forVenues, stressed?.venues ?? venues, filters.venueIds)}
             artists={artistFacet(forArtists, stressed?.artists ?? artists, filters.artistIds)}
+            kinds={kindFacet(forKinds, kinds)}
             scenes={sceneFacet(beforeScenes, scenes)}
             state={state}
           />
@@ -165,6 +180,7 @@ async function CalendarBody({ filters, choice, state }: { filters: CalendarFilte
             </span>
             {" · "}
             {shows.length} {shows.length === 1 ? "show" : "shows"} at {venueCount} {venueCount === 1 ? "venue" : "venues"}
+            {notMusic && <>, including {notMusic}</>}
             {/* Away from the default window, the way back is at the top as well as in More dates. */}
             {(from || filters.month) && (
               <>

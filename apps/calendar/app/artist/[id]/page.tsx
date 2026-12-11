@@ -73,7 +73,7 @@ export default async function ArtistPage(props: PageProps<"/artist/[id]">) {
       <>
         {fake && <FakeNote kind="artist" />}
         <ArtistView artist={artist} shows={inNightOrder(shows)} start={start} today={today} />
-        <LayoutSwitcher layout="agenda2" stress={choice.stress} />
+        <LayoutSwitcher layout="agenda2" scale={choice.scale} />
       </>
     );
   }

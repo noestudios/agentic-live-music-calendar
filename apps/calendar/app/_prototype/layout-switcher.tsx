@@ -2,7 +2,7 @@
 
 /**
  * PROTOTYPE ONLY: a floating bar for flipping between calendar layouts and
- * toggling fake metro-scale data. Sets a cookie and re-renders on the server;
+ * choosing how much fake metro-scale data to add (none, +30 venues, +200 more). Sets a cookie and re-renders on the server;
  * the page's real URL (and its filters) are untouched.
  */
 import { useRouter } from "next/navigation";
@@ -21,7 +21,15 @@ function writeCookie(name: string, value: string) {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
 }
 
-export function LayoutSwitcher({ layout, stress }: { layout: string; stress: boolean }) {
+// The cookie value for each data size (layout-choice.ts reads it back).
+const SCALES: { value: string; scale: number; label: string; name: string }[] = [
+  { value: "0", scale: 0, label: "Real", name: "Sample data only" },
+  { value: "1", scale: 30, label: "+30", name: "Add 30 fake venues" },
+  { value: "2", scale: 200, label: "+200", name: "Add 250 fake venues, a big metro" },
+];
+
+export function LayoutSwitcher({ layout, scale }: { layout: string; scale: number }) {
+  const scaleValue = SCALES.find((s) => s.scale === scale)?.value ?? "0";
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -29,8 +37,8 @@ export function LayoutSwitcher({ layout, stress }: { layout: string; stress: boo
   // filter change (filter hrefs carry only the real filter params).
   useEffect(() => {
     writeCookie("proto-layout", layout);
-    writeCookie("proto-stress", stress ? "1" : "0");
-  }, [layout, stress]);
+    writeCookie("proto-stress", scaleValue);
+  }, [layout, scaleValue]);
 
   function set(name: string, value: string) {
     writeCookie(name, value);
@@ -61,15 +69,20 @@ export function LayoutSwitcher({ layout, stress }: { layout: string; stress: boo
           {o.label}
         </button>
       ))}
-      <label className="flex min-h-8 items-center gap-1 border-l pl-2 pr-2.5">
-        <input
-          type="checkbox"
-          aria-label="Add 30 fake venues"
-          checked={stress}
-          onChange={(e) => set("proto-stress", e.target.checked ? "1" : "0")}
-        />
-        +30
-      </label>
+      <span role="group" aria-label="Fake data" className="flex items-center gap-0.5 border-l pl-1.5">
+        {SCALES.map((s) => (
+          <button
+            key={s.value}
+            type="button"
+            aria-label={s.name}
+            aria-pressed={scaleValue === s.value}
+            onClick={() => set("proto-stress", s.value)}
+            className="min-h-8 rounded-full px-2 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+          >
+            {s.label}
+          </button>
+        ))}
+      </span>
       <span role="status" className="sr-only">
         {isPending ? "Updating" : ""}
       </span>

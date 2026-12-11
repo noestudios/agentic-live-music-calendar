@@ -18,11 +18,15 @@ import { formatDayHeading, formatShowTime, nightSortKey } from "@/lib/dates";
 import type { CalendarRow } from "@/lib/calendar";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
+import { showHeading } from "./kinds";
 
 function AgendaRow({ show }: { show: ShowSummary }) {
   const time = formatShowTime(show.date, show.start_time);
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
+  // A night with its own name and no artist, or one that is not music (kinds.ts).
+  const { heading, hosts, tag, noActs } = showHeading(show, lineup.map((e) => e.artist.name));
+  const titled = hosts.length > 0 || heading[0] !== lineup[0]?.artist.name;
   return (
     <li className="grid grid-cols-[4.5rem_1fr] gap-x-3 py-2 sm:grid-cols-[5.5rem_1fr]">
       <Link
@@ -36,6 +40,14 @@ function AgendaRow({ show }: { show: ShowSummary }) {
       </Link>
       <div className="min-w-0 [overflow-wrap:anywhere]">
         <p className="font-medium">
+          {tag && <span className="mr-1.5 border border-foreground/50 px-1 text-[11px] font-semibold uppercase tracking-[0.06em]">{tag}</span>}
+          {titled && (
+            <Link className="hover:underline" href={`/show/${show.id}`}>
+              {heading[0]}
+            </Link>
+          )}
+          {titled && hosts.length > 0 && <span className="font-normal text-muted-foreground"> · hosted by </span>}
+          {titled && noActs && <span className="font-normal text-muted-foreground"> · no acts named</span>}
           {lineup.map((entry, i) => (
             <span key={entry.artist.id}>
               {i > 0 && <span className="text-muted-foreground">, </span>}

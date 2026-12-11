@@ -19,6 +19,7 @@
  * and the page says how many, with a way to include them (`?untagged=1`).
  */
 import type { ShowSummary } from "@/lib/types";
+import { showKind } from "./kinds";
 
 export const SCENES = [
   { slug: "punk", label: "Punk & hardcore" },
@@ -58,6 +59,10 @@ const artistScenes = (artistId: number) => fakeTags(artistId, 4);
 export type SceneMatch = { slug: SceneSlug; via: string };
 
 export function showScenes(show: ShowSummary): SceneMatch[] {
+  // A scene is a kind of MUSIC. Comedy and karaoke at a punk venue are not punk shows, so they
+  // carry no scene: with a scene picked they count as untagged (kinds.ts).
+  const kind = showKind(show);
+  if (kind === "comedy" || kind === "karaoke") return [];
   const out: SceneMatch[] = venueScenes(show.venue.id).map((slug) => ({ slug, via: show.venue.name }));
   for (const e of show.lineup) for (const slug of artistScenes(e.artist.id)) out.push({ slug, via: e.artist.name });
   return out;

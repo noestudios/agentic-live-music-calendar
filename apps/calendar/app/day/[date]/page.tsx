@@ -58,8 +58,8 @@ export default async function DayPage(props: PageProps<"/day/[date]">) {
   if (choice.layout === "agenda2") {
     return (
       <>
-        <NightPage day={day} view={search.view === "venue" ? "venue" : "time"} stress={choice.stress} />
-        <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
+        <NightPage day={day} view={search.view === "venue" ? "venue" : "time"} scale={choice.scale} />
+        <LayoutSwitcher layout={choice.layout} scale={choice.scale} />
       </>
     );
   }
@@ -129,7 +129,7 @@ export default async function DayPage(props: PageProps<"/day/[date]">) {
         </ul>
       )}
       {/* PROTOTYPE: the variant switcher, so a reviewer can flip back to B2 from here. */}
-      <LayoutSwitcher layout={choice.layout} stress={choice.stress} />
+      <LayoutSwitcher layout={choice.layout} scale={choice.scale} />
     </section>
   );
 }

@@ -6,6 +6,7 @@ import { JsonLd } from "@/app/_components/json-ld";
 import { RemoteImage } from "@/app/_components/remote-image";
 import { FakeNote, ShowView } from "@/app/_prototype/detail-pages";
 import { fakeShow, fakeVenue } from "@/app/_prototype/fake-records";
+import { showHeading } from "@/app/_prototype/kinds";
 import { readLayoutChoice } from "@/app/_prototype/layout-choice";
 import { LayoutSwitcher } from "@/app/_prototype/layout-switcher";
 import { getShow, getVenue } from "@/lib/api";
@@ -34,7 +35,8 @@ export async function generateMetadata(props: PageProps<"/show/[id]">): Promise<
   const { stress } = await readLayoutChoice(await props.searchParams);
   const show = (await getShow(id)) ?? (stress ? fakeShow(id) : null);
   if (show === null) return { title: "Show" };
-  const names = orderedLineup(show.lineup).map((entry) => entry.artist.name).join(", ");
+  // PROTOTYPE: a night with its own name and no artist is titled by that name (kinds.ts).
+  const names = showHeading(show, orderedLineup(show.lineup).map((entry) => entry.artist.name)).heading.join(", ");
   return { title: `${names || "Live music"} at ${show.venue.name}, ${formatDayHeadingWithYear(show.date)}` };
 }
 
@@ -80,7 +82,7 @@ export default async function ShowPage(props: PageProps<"/show/[id]">) {
       <>
         {fake && <FakeNote kind="show" />}
         <ShowView show={show} venue={venue} today={today} />
-        <LayoutSwitcher layout="agenda2" stress={choice.stress} />
+        <LayoutSwitcher layout="agenda2" scale={choice.scale} />
         {jsonLd}
       </>
     );

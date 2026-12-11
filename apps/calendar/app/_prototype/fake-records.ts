@@ -4,7 +4,7 @@
  *
  * Nothing is stored. Every fake id already says where it came from (stress.ts):
  *   - a venue is 90000 + its index in VENUE_NAMES, an artist 95000 + its index in ARTISTS;
- *   - a show is dayNumber * 100 + n, where dayNumber is its date's YYMMDD digits.
+ *   - a show is dayNumber * 1000 + n, where dayNumber is its date's YYMMDD digits.
  * stress.ts seeds its generator per DATE, so regenerating that one date gives back exactly the
  * show the calendar drew. A venue's or artist's shows are the same generator run over a window.
  *
@@ -20,7 +20,7 @@ const ARTIST_BASE = 95000;
 
 /** The date a fake show id encodes ("2026-10-09" for 26100903), or null if it encodes none. */
 function dateOfShowId(id: number): string | null {
-  const digits = String(Math.floor(id / 100));
+  const digits = String(Math.floor(id / 1000));
   if (digits.length !== 6) return null;
   try {
     return Temporal.PlainDate.from(
@@ -36,7 +36,8 @@ function dateOfShowId(id: number): string | null {
 export function fakeShow(id: number): ShowDetail | null {
   const date = dateOfShowId(id);
   if (date === null) return null;
-  const show = padWithFakeVenues([], date, date).find((s) => s.id === id);
+  // At the +200 size, which holds the +30 shows too, so either study's id is found (stress.ts).
+  const show = padWithFakeVenues([], date, date, true).find((s) => s.id === id);
   if (!show) return null;
   return { ...show, event: null, original_url: null, age_restriction: null, serves_alcohol: null, setting: null, seating: null };
 }
@@ -76,7 +77,9 @@ export function fakeShowsFor(
   start: string,
   end: string,
 ): ShowSummary[] {
-  const all = padWithFakeVenues([], start, end);
+  // The +200 size on purpose: a +30 venue or artist has the same shows at either size, and a
+  // +200 one exists only there (stress.ts).
+  const all = padWithFakeVenues([], start, end, true);
   return "venueId" in who
     ? all.filter((s) => s.venue.id === who.venueId)
     : all.filter((s) => s.lineup.some((e) => e.artist.id === who.artistId));

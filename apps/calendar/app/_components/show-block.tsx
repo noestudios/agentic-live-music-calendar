@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { formatClockTime, formatShowTime } from "@/lib/dates";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
+import { kindLabel, showFacts } from "@/app/_prototype/kinds";
 import type { ShowSummary } from "@/lib/types";
 
 /**
@@ -32,6 +33,10 @@ export function ShowBlock({ show, withVenue }: { show: ShowSummary; withVenue: b
   const end = show.end_time ? formatClockTime(show.end_time) : null;
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
+  // PROTOTYPE (app/_prototype/kinds.ts): a night with its own name and no artist ("Soul Night"),
+  // and the kind of a listing that is not music. Always null for a real show today, because
+  // the API has neither field; only the stress study's made-up shows have them.
+  const { kind, title } = showFacts(show.id);
 
   return (
     <article className="rounded-lg border bg-card p-3 text-sm text-card-foreground">
@@ -77,6 +82,20 @@ export function ShowBlock({ show, withVenue }: { show: ShowSummary; withVenue: b
           <Link className="underline" href={`/venue/${show.venue.id}`}>
             {show.venue.name}
           </Link>
+        </p>
+      )}
+
+      {/* PROTOTYPE: without this a listing with no artist is a block with a time and nothing else. */}
+      {title && (
+        <p className="mt-1 font-medium">
+          {kind !== "music" && (
+            <span className="mr-1.5 border border-foreground/50 px-1 text-[11px] font-semibold uppercase tracking-[0.06em]">
+              {kindLabel(kind)}
+            </span>
+          )}
+          {title}
+          {lineup.length === 0 && kind === "music" && <span className="block font-normal text-muted-foreground">No acts named</span>}
+          {lineup.length > 0 && <span className="block font-normal text-muted-foreground">Hosted by</span>}
         </p>
       )}
 

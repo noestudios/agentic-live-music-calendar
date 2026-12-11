@@ -23,6 +23,8 @@ import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
 import { ACCENT_TEXT, groupByTime, TimeGroups } from "./agenda-plus";
 import { PosterTile } from "./poster-tile";
+import { showHeading } from "./kinds";
+import type { Scale } from "./layout-choice";
 import { padWithFakeVenues } from "./stress";
 import { VenueMark } from "./venue-mark";
 
@@ -67,6 +69,8 @@ function VenueGroups({ shows }: { shows: ShowSummary[] }) {
                 const time = formatShowTime(show.date, show.start_time);
                 const admission = formatAdmission(show);
                 const lineup = orderedLineup(show.lineup);
+                // The night's own name, the kind when it is not music, and who hosts (kinds.ts).
+                const { heading, hosts, tag, noActs } = showHeading(show, lineup.map((e) => e.artist.name));
                 return (
                   // One link per show, as on the calendar (ShowRow in agenda-plus.tsx): the time,
                   // lineup and price all go to the show page. The venue is this group's heading.
@@ -81,18 +85,30 @@ function VenueGroups({ shows }: { shows: ShowSummary[] }) {
                       </span>
                       <span className="min-w-0 [overflow-wrap:anywhere]">
                         <span className="block font-semibold leading-snug underline-offset-4 group-hover:underline">
-                          {lineup.map((e, i) => (
-                            <span key={e.artist.id}>
+                          {tag && (
+                            <span className="mr-1.5 border border-foreground/50 px-1 text-[11px] uppercase tracking-[0.06em]">
+                              {tag}
+                              <span className="sr-only">: </span>
+                            </span>
+                          )}
+                          {heading.map((name, i) => (
+                            <span key={name}>
                               {i > 0 && (
                                 <>
                                   <span aria-hidden="true" className="font-normal text-muted-foreground"> · </span>
                                   <span className="sr-only">, </span>
                                 </>
                               )}
-                              {e.artist.name}
+                              {name}
                             </span>
                           ))}
                         </span>
+                        {(hosts.length > 0 || noActs) && (
+                          <span className="block text-sm text-muted-foreground">
+                            <span className="sr-only">, </span>
+                            {hosts.length > 0 ? `Hosted by ${hosts.join(", ")}` : "No acts named"}
+                          </span>
+                        )}
                         {admission && (
                           <span className="block text-sm text-muted-foreground">
                             <span className="sr-only">, </span>
@@ -117,9 +133,9 @@ function VenueGroups({ shows }: { shows: ShowSummary[] }) {
 
 // ---- the page ----------------------------------------------------------------------
 
-export async function NightPage({ day, view, stress }: { day: string; view: NightView; stress: boolean }) {
+export async function NightPage({ day, view, scale }: { day: string; view: NightView; scale: Scale }) {
   const [{ shows: realShows }, metro] = await Promise.all([getShows({ start: day, end: day }), getMetroOrNull()]);
-  const shows = (stress ? padWithFakeVenues(realShows, day, day) : realShows).sort(
+  const shows = (scale > 0 ? padWithFakeVenues(realShows, day, day, scale === 200) : realShows).sort(
     (a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time) || a.venue.name.localeCompare(b.venue.name, "en-US"),
   );
 

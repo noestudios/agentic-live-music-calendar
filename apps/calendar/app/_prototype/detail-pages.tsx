@@ -41,6 +41,7 @@ import { buildCalendarHref } from "@/lib/calendar-href";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ArtistDetail, ShowDetail, ShowSummary, VenueDetail } from "@/lib/types";
 import { ACCENT_TEXT, ShowRow } from "./agenda-plus";
+import { showHeading } from "./kinds";
 import { FlyerArt, usableImage } from "./poster-tile";
 import { VenueMark } from "./venue-mark";
 
@@ -218,6 +219,9 @@ function PageHead({
 export function ShowView({ show, venue, today }: { show: ShowDetail; venue: VenueDetail | null; today: string | null }) {
   const lineup = orderedLineup(show.lineup);
   const names = lineup.map((e) => e.artist.name);
+  // A night with its own name ("Soul Night", "Open Mic") is titled by it; the kind is said
+  // above the title when it is not music, and the lineup section becomes "Hosted by" (kinds.ts).
+  const { heading, hosts, tag, noActs } = showHeading(show, names);
   const start = formatShowTime(show.date, show.start_time);
   const end = show.end_time ? formatClockTime(show.end_time) : null;
   const admission = formatAdmission(show);
@@ -233,12 +237,13 @@ export function ShowView({ show, venue, today }: { show: ShowDetail; venue: Venu
       <PageHead
         eyebrow={
           <>
+            {tag && <>{tag} · </>}
             {isToday ? <span className={ACCENT_TEXT}>Tonight</span> : formatDayHeadingWithYear(show.date)}
             {start && <> · {start}</>}
             {isPast && " · Past show"}
           </>
         }
-        title={names.length > 0 ? names.join(" · ") : "Live music"}
+        title={heading.length > 0 ? heading.join(" · ") : "Live music"}
         sub={
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <VenueMark venue={show.venue} />
@@ -274,14 +279,16 @@ export function ShowView({ show, venue, today }: { show: ShowDetail; venue: Venu
       <div className="mt-12 grid gap-10 md:grid-cols-[minmax(0,20rem)_1fr] md:gap-12">
         {/* Smaller on phones, so the lineup isn't pushed below the fold by a full-width square. */}
         <div className="max-w-48 sm:max-w-80">
-          <FlyerArt show={show} alt={`Poster for ${names.join(", ") || show.venue.name}`} />
+          <FlyerArt show={show} alt={`Poster for ${heading.join(", ") || show.venue.name}`} />
         </div>
 
         <div className="min-w-0">
+          {/* Said plainly, so an empty lineup reads as what the venue posted and not as a gap in the calendar. */}
+          {noActs && <p className="mb-8 text-muted-foreground">The venue&apos;s listing names no acts for this night.</p>}
           {lineup.length > 0 && (
             <section aria-labelledby="lineup">
               <h2 id="lineup" className={`${H2} border-b-2 border-foreground pb-2`}>
-                Lineup
+                {hosts.length > 0 ? "Hosted by" : "Lineup"}
               </h2>
               <ol>
                 {lineup.map((entry) => (
@@ -553,7 +560,7 @@ export function ArtistView({
 export function FakeNote({ kind }: { kind: "show" | "venue" | "artist" }) {
   return (
     <p className="mb-8 border border-dashed px-3 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-      Made-up {kind} from the +30 study · not real data
+      Made-up {kind} from the fake-venue study · not real data
     </p>
   );
 }

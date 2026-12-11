@@ -8,8 +8,8 @@
  *    order with the date strip above it, and later dates and months are
  *    reached from the end of the list (more-dates.tsx). This departs from
  *    CAL-3's month drop-down, for Ari to weigh.
- *  - Scenes (scenes.ts), venues and artists are the filters. Scenes come first:
- *    "what kind of night" is the broadest question. On phones they sit behind a "Filters"
+ *  - Type (kinds.ts), scenes (scenes.ts), venues and artists are the filters. Type comes
+ *    first: music, an open mic, comedy or karaoke is the broadest question, then the scene. On phones they sit behind a "Filters"
  *    toggle that shows how many are active; from `md` up they are inline.
  *  - Labels become small eyebrows, so the controls carry the weight.
  *
@@ -55,12 +55,15 @@ export function FilterBar({
   filters,
   venues,
   artists,
+  kinds,
   scenes,
   state,
 }: {
   filters: CalendarFilters;
   venues: FacetOption[];
   artists: FacetOption[];
+  /** The kinds of night (kinds.ts), with counts like the other pickers. */
+  kinds: SceneOption[];
   scenes: SceneOption[];
   /** B2's own URL state (scenes, untagged, a `from` window: proto-href.ts), kept when a filter changes. */
   state: ProtoState;
@@ -69,19 +72,21 @@ export function FilterBar({
   const [isPending, startTransition] = useTransition();
   const [current, setOptimistic] = useOptimistic(filters);
   const [currentScenes, setOptimisticScenes] = useOptimistic(state.scenes);
+  const [currentKinds, setOptimisticKinds] = useOptimistic(state.kinds);
   const [open, setOpen] = useState(false);
   const panelId = useId();
 
-  function navigate(next: CalendarFilters, nextScenes: string[] = currentScenes) {
+  function navigate(next: CalendarFilters, nextScenes: string[] = currentScenes, nextKinds: string[] = currentKinds) {
     startTransition(() => {
       setOptimistic(next);
       setOptimisticScenes(nextScenes);
-      router.push(protoHref(next, { ...state, scenes: nextScenes }), { scroll: false });
+      setOptimisticKinds(nextKinds);
+      router.push(protoHref(next, { ...state, scenes: nextScenes, kinds: nextKinds }), { scroll: false });
     });
   }
 
-  const narrowing = currentScenes.length + current.venueIds.length + current.artistIds.length;
-  const active = hasActiveFilters(current) || currentScenes.length > 0;
+  const narrowing = currentKinds.length + currentScenes.length + current.venueIds.length + current.artistIds.length;
+  const active = hasActiveFilters(current) || currentScenes.length > 0 || currentKinds.length > 0;
 
   return (
     <div aria-busy={isPending} className="border bg-muted p-4">
@@ -94,7 +99,7 @@ export function FilterBar({
           onClick={() => setOpen((o) => !o)}
           className="flex h-9 w-full items-center gap-2 border border-input bg-background px-3 text-xs font-semibold uppercase tracking-[0.06em] md:hidden"
         >
-          Filter by scene, venue or artist
+          Filter shows
           {narrowing > 0 && <span className="bg-foreground px-1.5 text-xs text-background">{narrowing}</span>}
           <span aria-hidden="true" className={`ml-auto transition-transform ${open ? "rotate-90" : ""}`}>
             ›
@@ -102,6 +107,16 @@ export function FilterBar({
         </button>
 
         <div id={panelId} className={`${open ? "flex" : "hidden"} min-w-0 flex-1 flex-col gap-3 md:flex md:flex-row`}>
+          <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
+            <Eyebrow htmlFor="filter-kinds">Type</Eyebrow>
+            <FacetPicker
+              inputId="filter-kinds"
+              placeholder="Any type"
+              options={kinds}
+              selectedIds={kinds.filter((o) => currentKinds.includes(o.slug)).map((o) => o.id)}
+              onChange={(ids) => navigate(current, currentScenes, kinds.filter((o) => ids.includes(o.id)).map((o) => o.slug))}
+            />
+          </div>
           <div className="min-w-0 flex-1 [&_[data-slot=combobox-chips]]:bg-background">
             <Eyebrow htmlFor="filter-scenes">Scenes</Eyebrow>
             <FacetPicker
