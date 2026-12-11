@@ -43,6 +43,8 @@ import type { ArtistDetail, ShowDetail, ShowSummary, VenueDetail } from "@/lib/t
 import { ACCENT_TEXT, ShowRow } from "./agenda-plus";
 import { showHeading } from "./kinds";
 import { FlyerArt, usableImage } from "./poster-tile";
+import { PosterThumb } from "./poster-thumb";
+import { posterFor } from "./posters";
 import { VenueMark } from "./venue-mark";
 
 // ---- shared pieces --------------------------------------------------------------------
@@ -279,7 +281,13 @@ export function ShowView({ show, venue, today }: { show: ShowDetail; venue: Venu
       <div className="mt-12 grid gap-10 md:grid-cols-[minmax(0,20rem)_1fr] md:gap-12">
         {/* Smaller on phones, so the lineup isn't pushed below the fold by a full-width square. */}
         <div className="max-w-48 sm:max-w-80">
-          <FlyerArt show={show} alt={`Poster for ${heading.join(", ") || show.venue.name}`} />
+          {/* With a poster (posters.ts), the square is a button that opens the whole poster,
+              as on the calendar. Without one, the generated flyer stands in and opens nothing. */}
+          {posterFor(show) ? (
+            <PosterThumb show={show} large className="aspect-square w-full" />
+          ) : (
+            <FlyerArt show={show} alt={`Poster for ${heading.join(", ") || show.venue.name}`} />
+          )}
         </div>
 
         <div className="min-w-0">

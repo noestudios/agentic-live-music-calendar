@@ -39,7 +39,9 @@ const tiny = (d: Temporal.PlainDate) => `${fmt(d, { weekday: "short" })} ${d.day
 const long = (d: Temporal.PlainDate) => fmt(d, { weekday: "long", month: "long", day: "numeric" });
 
 function nightHref(date: string, view: NightView) {
-  return view === "venue" ? `/day/${date}?view=venue` : `/day/${date}`;
+  // By venue is the default (the bare URL): most listings state no time (Ari, December 11,
+  // 2026), so a by-time night opens on a long "time not listed" pile.
+  return view === "time" ? `/day/${date}?view=time` : `/day/${date}`;
 }
 
 // ---- grouped by venue -----------------------------------------------------------

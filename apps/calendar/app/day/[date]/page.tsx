@@ -55,10 +55,14 @@ export default async function DayPage(props: PageProps<"/day/[date]">) {
 
   // PROTOTYPE: with variant B2 chosen, render the rethought night page instead.
   const choice = await readLayoutChoice(search);
-  if (choice.layout === "agenda2") {
+  // PROTOTYPE: the study's night page, for the three layouts under study and whenever made-up
+  // venues are on. The page below asks the API, which has never heard of the made-up shows:
+  // with +30 on it listed a busy Friday as one show, and layouts A and C now send a busy
+  // night's overflow here ("All 31 venues this night").
+  if (choice.layout === "agenda2" || choice.layout === "wrap" || choice.layout === "scroll" || choice.stress) {
     return (
       <>
-        <NightPage day={day} view={search.view === "venue" ? "venue" : "time"} scale={choice.scale} />
+        <NightPage day={day} view={search.view === "time" ? "time" : "venue"} scale={choice.scale} />
         <LayoutSwitcher layout={choice.layout} scale={choice.scale} />
       </>
     );

@@ -7,11 +7,15 @@
  *      tap away, without hiding anything sideways.
  *   2. Date band (sticky, full width, inverted): the anchor while scrolling.
  *      Today gets the accent color.
- *   3. Time gutter: a time is printed once per group of shows that start
- *      together, so the eye reads time → artists instead of a wall of repeats.
- *   4. Artists (largest, bold) → venue (medium) → price (muted).
+ *   3. Rows in venue order, starting at a different letter each night (venue-order.ts).
+ *      The first version grouped rows under a time gutter; most listings state no time
+ *      (Ari, December 11, 2026), so the time is now a detail inside the row, printed only
+ *      when the venue gave one. The night page still offers its by-time view.
+ *   4. Artists (largest, bold) → venue (medium) → price (muted), and a small square poster
+ *      where the show has one (poster-thumb.tsx).
  *
- * Busy days show the first 8 shows; the rest sit behind a native <details>.
+ * On a phone each day is folded to its band (date and show count) and today is open
+ * (day-fold.tsx). Busy days show the first 8 shows and link to the night page for the rest.
  * Runs of empty days collapse into one slim line.
  *
  * Colors: the app's theme is pure grayscale. One placeholder accent is used
@@ -24,8 +28,11 @@ import { formatShowTime, nightSortKey } from "@/lib/dates";
 import type { CalendarRow } from "@/lib/calendar";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
+import { DayFold, openDay } from "./day-fold";
 import { DayStripSync } from "./day-strip-sync";
 import { showHeading } from "./kinds";
+import { PosterThumb } from "./poster-thumb";
+import { startLetter } from "./venue-order";
 import { VenueMark } from "./venue-mark";
 
 export const ACCENT_BG = "bg-[oklch(0.5_0.19_25)]";
@@ -113,20 +120,26 @@ export function groupByTime(shows: ShowSummary[]): TimeGroup[] {
 // Options for the venue, artist and show pages (detail-pages.tsx): `withTime` prints the time
 // at the start of the second line, for lists grouped by date rather than by time (then it is
 // read there, in order, instead of at the end); `withVenue={false}` drops the venue on a venue's
-// own page, where it would repeat the title on every row.
+// own page, where it would repeat the title on every row. `withTime="stated"` prints the time
+// only when the listing has one, and says nothing otherwise: in a list where most shows have
+// no time, "Time TBA" on two rows in three is noise. `withPoster` adds the small poster. It is
+// a button of its own (it opens the poster), so it sits beside the row's link, not inside it.
 export function ShowRow({
   show,
   withTime = false,
   withVenue = true,
+  withPoster = false,
 }: {
   show: ShowSummary;
-  withTime?: boolean;
+  withTime?: boolean | "stated";
   withVenue?: boolean;
+  withPoster?: boolean;
 }) {
   const admission = formatAdmission(show);
   const lineup = orderedLineup(show.lineup);
   const time = formatShowTime(show.date, show.start_time) ?? "time to be announced";
   const visibleTime = formatShowTime(show.date, show.start_time) ?? "Time TBA";
+  const showTime = withTime === "stated" ? show.start_time != null : withTime;
   // With a scene picked, page.tsx tags each show with why it matched (scenes.ts).
   const match = (show as ShowSummary & { protoMatch?: string }).protoMatch;
   // What the big line says (kinds.ts): the artists, or the night's own name when it has one
@@ -134,10 +147,10 @@ export function ShowRow({
   // name and no artist says so, so the row never reads as a listing with something missing.
   const { heading, hosts, tag, noActs } = showHeading(show, lineup.map((e) => e.artist.name));
   return (
-    <li className="min-w-0">
+    <li className="flex min-w-0 items-start gap-3">
       <Link
         href={`/show/${show.id}`}
-        className="group relative -mx-2 flex items-start gap-3 px-2 py-3 [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
+        className="group relative -mx-2 flex min-w-0 flex-1 items-start gap-3 px-2 py-3 [overflow-wrap:anywhere] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-foreground"
       >
         <span className="min-w-0 flex-1">
           {tag && (
@@ -166,7 +179,7 @@ export function ShowRow({
             </span>
           )}
           <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm">
-            {withTime && (
+            {showTime && (
               <span className="tabular-nums">
                 <span className="sr-only">, </span>
                 {visibleTime}
@@ -174,7 +187,7 @@ export function ShowRow({
             )}
             {withVenue && (
               <>
-                {withTime && <span aria-hidden="true" className="text-muted-foreground">·</span>}
+                {showTime && <span aria-hidden="true" className="text-muted-foreground">·</span>}
                 <VenueMark venue={show.venue} />
                 <span className="sr-only">, </span>
                 <span className="text-foreground/80">{show.venue.name}</span>
@@ -182,12 +195,12 @@ export function ShowRow({
             )}
             {admission && (
               <span className="text-muted-foreground">
-                {(withTime || withVenue) && <span aria-hidden="true">· </span>}
+                {(showTime || withVenue) && <span aria-hidden="true">· </span>}
                 <span className="sr-only">, </span>
                 {admission}
               </span>
             )}
-            {!withTime && <span className="sr-only">, {time}</span>}
+            {!showTime && <span className="sr-only">, {time}</span>}
           </span>
           {match && (
             <span className="mt-1 block text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
@@ -200,6 +213,7 @@ export function ShowRow({
           ›
         </span>
       </Link>
+      {withPoster && <PosterThumb show={show} className="my-3 size-14" />}
     </li>
   );
 }
@@ -223,61 +237,81 @@ export function TimeGroups({ groups }: { groups: TimeGroup[] }) {
   );
 }
 
-function Day({ row }: { row: CalendarRow }) {
+function ShowRows({ shows }: { shows: ShowSummary[] }) {
+  return (
+    <ul className="divide-y divide-border/40">
+      {shows.map((s) => (
+        <ShowRow key={s.id} show={s} withTime="stated" withPoster />
+      ))}
+    </ul>
+  );
+}
+
+function Day({ row, open }: { row: CalendarRow; open: boolean }) {
   const p = parts(row.date);
-  const shows = row.venues
-    .flatMap((c) => c.shows)
-    .sort((a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time) || a.venue.name.localeCompare(b.venue.name, "en-US"));
-  const first = groupByTime(shows.slice(0, VISIBLE_SHOWS));
-  const rest = groupByTime(shows.slice(VISIBLE_SHOWS));
+  // The venues arrive in the night's order (calendar-results.tsx); a venue with two shows
+  // keeps them together, the earlier one first.
+  const shows = row.venues.flatMap((c) => [...c.shows].sort((a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time)));
+  const first = shows.slice(0, VISIBLE_SHOWS);
+  const rest = shows.length - first.length;
 
   return (
     <li id={dayId(row.date)} data-day={row.date} aria-current={row.isToday ? "date" : undefined} className="scroll-mt-16">
-      {/* The band is a heading plus one link. The date itself is no longer a
-          link (a heading that navigates is easy to hit while scrolling); the
-          night page is reached deliberately, through "Open night". */}
-      <div
-        className={`sticky ${BAND_TOP} z-20 -mx-4 flex items-center gap-3 px-4 py-3 ${
-          row.isToday ? `${ACCENT_BG} text-white` : "bg-foreground text-background"
-        }`}
+      {/* The band is the day's heading and, on a phone, the control that opens the day. It
+          holds no link (a heading that navigates is easy to hit while scrolling, and a link
+          cannot sit inside a <summary>); the night page is reached through "Open night" below. */}
+      <DayFold
+        open={open}
+        summaryClassName={`sticky ${BAND_TOP} z-20 -mx-4 px-4 py-3 ${row.isToday ? `${ACCENT_BG} text-white` : "bg-foreground text-background"}`}
+        summary={
+          <>
+            <h2 className="flex items-baseline gap-2 whitespace-nowrap">
+              {/* Short weekday on phones, so the band stays one line. */}
+              <span className="text-lg font-semibold">
+                <span className="sm:hidden">{p.weekday}</span>
+                <span className="max-sm:hidden">{p.weekdayLong}</span>
+              </span>
+              <span className="text-lg font-normal opacity-80">
+                {p.month} {p.day}
+              </span>
+              {row.isToday && <span className="self-center bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
+            </h2>
+            <span className="ml-auto text-sm tabular-nums opacity-80">
+              {shows.length} {shows.length === 1 ? "show" : "shows"}
+            </span>
+          </>
+        }
       >
-        <h2 className="flex items-baseline gap-2 whitespace-nowrap">
-          {/* Short weekday on phones, so the band (date, Today, count, Open night) stays one line. */}
-          <span className="text-lg font-semibold">
-            <span className="sm:hidden">{p.weekday}</span>
-            <span className="max-sm:hidden">{p.weekdayLong}</span>
-          </span>
-          <span className="text-lg font-normal opacity-80">
-            {p.month} {p.day}
-          </span>
-          {row.isToday && <span className="self-center bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
-        </h2>
-        <span className="ml-auto text-sm tabular-nums opacity-80">
-          {shows.length}
-          <span className="hidden sm:inline"> {shows.length === 1 ? "show" : "shows"}</span>
-          <span className="sr-only sm:hidden"> {shows.length === 1 ? "show" : "shows"}</span>
-        </span>
-        <Link
-          href={`/day/${row.date}`}
-          className="relative inline-flex min-h-7 shrink-0 items-center border border-current/40 px-2.5 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-white/15"
-        >
-          Open night ›<span className="sr-only">: {p.weekdayLong}, {p.month} {p.day}</span>
-        </Link>
-      </div>
-      <div className="pb-8 pt-1">
-        {shows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
-        <TimeGroups groups={first} />
-        {rest.length > 0 && (
-          <details className="group">
-            <summary className={`mt-2 inline-flex min-h-9 cursor-pointer list-none items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background group-open:hidden`}>
-              Show {shows.length - VISIBLE_SHOWS} more on {p.weekdayLong}
-            </summary>
-            <div className="border-t border-border/60">
-              <TimeGroups groups={rest} />
-            </div>
-          </details>
-        )}
-      </div>
+        <div className="pb-8 pt-1">
+          {shows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
+          {shows.length > 0 && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-muted-foreground">
+              {/* Said out loud, so the order reads as a rule and not as a ranking. */}
+              <span>
+                By venue, A to Z, starting at {startLetter(row.date)} tonight. The start moves every night.
+              </span>
+              <Link
+                href={`/day/${row.date}`}
+                className="relative ml-auto inline-flex min-h-7 shrink-0 items-center border border-foreground px-2.5 font-semibold uppercase tracking-[0.06em] text-foreground hover:bg-foreground hover:text-background"
+              >
+                Open night ›<span className="sr-only">: {p.weekdayLong}, {p.month} {p.day}</span>
+              </Link>
+            </p>
+          )}
+          <ShowRows shows={first} />
+          {/* The rest of a busy night is one link to the night's own page, not rows hidden in
+              this one. The first version folded them behind a <details>, which looked light and
+              was not: every hidden row was still sent, so a big-metro calendar was 15 MB. */}
+          {rest > 0 && (
+            <Link
+              href={`/day/${row.date}`}
+              className="mt-2 inline-flex min-h-9 items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background"
+            >
+              All {shows.length} shows on {p.weekdayLong} ›
+            </Link>
+          )}
+        </div>
+      </DayFold>
     </li>
   );
 }
@@ -302,7 +336,7 @@ function EmptyRun({ rows }: { rows: CalendarRow[] }) {
   );
 }
 
-function Segments({ rows }: { rows: CalendarRow[] }) {
+function Segments({ rows, open }: { rows: CalendarRow[]; open: string | null }) {
   // Split into days with shows and runs of consecutive empty days.
   const segments: (CalendarRow | CalendarRow[])[] = [];
   for (const row of rows) {
@@ -311,7 +345,7 @@ function Segments({ rows }: { rows: CalendarRow[] }) {
     else segments.push([row]);
   }
   return segments.map((s) =>
-    Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} />,
+    Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} open={s.date === open} />,
   );
 }
 
@@ -384,12 +418,12 @@ export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
             </span>
           </summary>
           <ol className="space-y-3 px-4 pb-3">
-            <Segments rows={earlier} />
+            <Segments rows={earlier} open={null} />
           </ol>
         </details>
       )}
       <ol className="mt-4 space-y-4">
-        <Segments rows={upcoming} />
+        <Segments rows={upcoming} open={openDay(upcoming)} />
       </ol>
     </div>
   );

@@ -55,6 +55,9 @@ export const FAKE_ARTIST_NAMES = [...BASE_ARTIST_NAMES, ...BIG_ARTIST_NAMES];
 
 const TIMES = ["19:00:00", "19:30:00", "20:00:00", "20:00:00", "21:00:00", "21:30:00", "22:00:00", null];
 
+// Share of made-up shows that state a start time.
+const TIMED_PERCENT = 35;
+
 function rng(seed: number) {
   let s = seed;
   return () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
@@ -69,7 +72,12 @@ function fakeShowAt(
   artistPool: string[],
 ): ShowSummary {
   const acts = 1 + Math.floor(rand() * 3);
-  const time = TIMES[Math.floor(rand() * TIMES.length)];
+  const drawn = TIMES[Math.floor(rand() * TIMES.length)];
+  // "The majority of shows don't list explicit times" (Ari, December 11, 2026), most of all at
+  // the casual end. The first version of this study gave seven shows in eight a time, which
+  // flattered every layout that sorts by time. Now about a third keep theirs. Decided by a hash
+  // of the id and not by `rand`, so nothing else about a made-up show changes.
+  const time = (Math.imul(id + 5, 3266489917) >>> 0) % 100 < TIMED_PERCENT ? drawn : null;
   const price = rand();
   // Distinct artists per lineup; the id is tied to the name so one artist is one id everywhere.
   const lineup = [...artistPool].sort(() => rand() - 0.5).slice(0, acts).map((name, i) => ({

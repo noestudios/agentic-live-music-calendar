@@ -63,3 +63,32 @@ Kept as small as possible, and each change is marked `PROTOTYPE` in a comment:
 - The headline in B2 says "shows" even when the list is filtered to comedy or open mics.
 - Several choices here depart from current requirements (CAL-3's month picker, CAL-5's
   links, CAL-7's deferred filters). Those are Ari's to keep or change.
+
+## Round two: Ari's notes of December 11, 2026
+
+Ari's three points on the first round, and what changed for each. All of it is in layouts A, B2 and C.
+
+- **Most shows state no time.** The made-up shows used to have a time seven times in eight; now
+  about a third do (`TIMED_PERCENT` in `stress.ts`). B2 no longer groups a night under a time
+  gutter. Rows are in venue order and a time is printed inside the row only when there is one.
+- **Venue order without a fixed winner.** Plain A to Z puts the same venues first every night.
+  `venue-order.ts` keeps the list alphabetical but starts it at a different letter each night
+  and wraps around, and B2 says so above each night's list. The shipped grid and layout B are
+  unchanged.
+- **Posters, small.** `poster-links.ts` links to 180 real pictures on four venues' own sites
+  (portrait, square, wide, and plain press photos), each with a small version for the thumbnail.
+  They are stand-ins: most listings (85%) get one by a hash of the show id, and none belongs
+  to the listing it sits on. Nothing is copied into the repo. The square crop is a button that
+  opens the whole poster (`poster-peek.tsx`), on the calendar and on the show's own page. The
+  links will go stale.
+- **Phones: a list of days.** `day-fold.tsx` folds each day to its date and show count on a
+  phone, with today open. Wider screens are unchanged. Layout C stacks its venues in one column
+  on a phone, so nothing scrolls sideways there.
+
+- **Lighter pages.** A busy night shows its first few shows or venues and links to the night's
+  own page for the rest. Before, the rest were sent and hidden, which made the big-metro
+  calendar 15 MB. Poster thumbnails use the venue's own small file where it has one.
+
+Known gaps in this round: a folded day's first few rows are still in the page on a phone; the
+"Open night" link moved out of the date band into the day's content; and there is no switch back
+to the mostly-timed data, though the Real setting still has 22 of its 25 shows timed.

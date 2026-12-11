@@ -91,7 +91,7 @@ export function ScrollCuesRow({ count, children }: { count: number; children: Re
         <div
           ref={ref}
           onFocus={revealColumn}
-          className="flex snap-x snap-mandatory gap-3 overflow-x-auto overscroll-x-contain pb-2"
+          className="flex gap-3 pb-2 max-sm:flex-col sm:snap-x sm:snap-mandatory sm:overflow-x-auto sm:overscroll-x-contain"
         >
           {children}
         </div>

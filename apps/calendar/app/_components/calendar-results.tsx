@@ -7,6 +7,7 @@ import { AgendaList } from "@/app/_prototype/agenda-list";
 import { AgendaPlus } from "@/app/_prototype/agenda-plus";
 import type { Layout } from "@/app/_prototype/layout-choice";
 import { ScrollCues } from "@/app/_prototype/scroll-cues";
+import { fairOrder } from "@/app/_prototype/venue-order";
 import { WrapGrid } from "@/app/_prototype/wrap-grid";
 
 /**
@@ -57,7 +58,14 @@ export function CalendarResults({
       <p className="mt-6">No shows listed for these dates.</p>
     );
   }
-  const rows = groupCalendar({ start, end, shows, today });
+  const grouped = groupCalendar({ start, end, shows, today });
+  // PROTOTYPE (app/_prototype/venue-order.ts): the three layouts under study list a night's
+  // venues A to Z from a start letter that moves each night, so the same venues are not first
+  // every night. The shipped grid and variant B keep groupCalendar's plain A to Z.
+  const rotated = layout === "wrap" || layout === "agenda2" || layout === "scroll";
+  const rows = rotated
+    ? grouped.map((row) => ({ ...row, venues: fairOrder(row.date, row.venues, (c) => c.venue.name) }))
+    : grouped;
   // PROTOTYPE: layout variants (app/_prototype). "current" is the unchanged grid.
   if (layout === "wrap") return <WrapGrid rows={rows} />;
   if (layout === "agenda") return <AgendaList rows={rows} />;

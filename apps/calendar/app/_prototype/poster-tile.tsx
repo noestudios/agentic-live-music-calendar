@@ -18,15 +18,11 @@ import { orderedLineup } from "@/lib/show-format";
 import { showHeading } from "./kinds";
 import type { ShowSummary } from "@/lib/types";
 import { markColor, VenueMark } from "./venue-mark";
+import { posterFor, usableImage } from "./posters";
 
-export function usableImage(url: string | null | undefined) {
-  if (!url) return null;
-  try {
-    return new URL(url).hostname.endsWith("example.com") ? null : url;
-  } catch {
-    return null;
-  }
-}
+// detail-pages.tsx imports this from here.
+export { usableImage };
+
 
 export function PosterTile({ show }: { show: ShowSummary }) {
   // The night's own name stands in when no artist is named (kinds.ts).
@@ -36,7 +32,7 @@ export function PosterTile({ show }: { show: ShowSummary }) {
 
   return (
     <Link href={`/show/${show.id}`} className="group block" aria-label={label}>
-      <FlyerArt show={show} />
+      <FlyerArt show={show} standIn />
       {/* Caption: kept short; the tile is a visual way in, not the full listing. */}
       <p aria-hidden="true" className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
         <VenueMark venue={show.venue} />
@@ -49,10 +45,12 @@ export function PosterTile({ show }: { show: ShowSummary }) {
 // The square itself: the show's poster when it has a usable one, otherwise a generated flyer
 // in the venue's color. Used inside PosterTile's link, and on its own on the show page, where
 // it is the show's picture rather than a way in (so: no link, no hover ring).
-export function FlyerArt({ show, alt }: { show: ShowSummary; alt?: string }) {
+// `standIn` (the night page's tiles) also allows a stand-in poster from posters.ts; the show
+// page leaves it off, because there the picture is presented as the show's own.
+export function FlyerArt({ show, alt, standIn = false }: { show: ShowSummary; alt?: string; standIn?: boolean }) {
   const { heading: names, tag } = showHeading(show, orderedLineup(show.lineup).map((e) => e.artist.name));
   const time = formatShowTime(show.date, show.start_time);
-  const image = usableImage(show.image_url);
+  const image = standIn ? (posterFor(show)?.url ?? null) : usableImage(show.image_url);
   return (
     <div className="relative aspect-square overflow-hidden rounded-[2px] bg-muted">
       {image ? (
