@@ -11,7 +11,10 @@
 import { cookies } from "next/headers";
 import type { SearchParams } from "@/lib/params";
 
-export const LAYOUTS = ["current", "wrap", "agenda", "agenda2", "scroll"] as const;
+// There was a variant B ("agenda"), a plain time-sorted list. B2 grew out of it and replaced it;
+// B2 keeps its name so that earlier notes about "B2" still point at the right thing. A stale
+// "agenda" cookie or `?layout=agenda` falls back to the current layout.
+export const LAYOUTS = ["current", "wrap", "agenda2", "scroll"] as const;
 export type Layout = (typeof LAYOUTS)[number];
 
 export const LAYOUT_COOKIE = "proto-layout";

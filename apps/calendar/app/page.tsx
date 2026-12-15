@@ -18,6 +18,7 @@ import { Headline } from "@/app/_prototype/headline";
 import type { ProtoState } from "@/app/_prototype/proto-href";
 import { filterByScene, isUntagged, parseScenes, sceneFacet, sceneLabel, sceneMatch } from "@/app/_prototype/scenes";
 import { filterByKind, kindFacet, notMusicSummary, parseKinds } from "@/app/_prototype/kinds";
+import { readExpand, type Expand } from "@/app/_prototype/expand";
 
 // The home calendar (B3): filters parsed from the URL, the matching shows
 // from the API, laid out as dates -> venue columns -> show blocks.
@@ -67,7 +68,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
           transition keeps the current calendar on screen (the header shows
           "Updating…") instead of flashing this skeleton. */}
       <Suspense fallback={<CalendarSkeleton />}>
-        <CalendarBody filters={filters} choice={choice} state={state} />
+        <CalendarBody filters={filters} choice={choice} state={state} expand={readExpand(params)} />
       </Suspense>
       <LayoutSwitcher layout={choice.layout} scale={choice.scale} />
     </section>
@@ -77,7 +78,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 // Everything that waits on the API. Five independent requests, run
 // together rather than one after another. `getMetroOrNull` is the same
 // call the layout's footer makes, shared through React's `cache()`.
-async function CalendarBody({ filters, choice, state }: { filters: CalendarFilters; choice: LayoutChoice; state: ProtoState }) {
+async function CalendarBody({ filters, choice, state, expand }: { filters: CalendarFilters; choice: LayoutChoice; state: ProtoState; expand: Expand }) {
   const { from } = state;
   const scenes = parseScenes(state.scenes);
   const kinds = parseKinds(state.kinds);
@@ -235,7 +236,7 @@ async function CalendarBody({ filters, choice, state }: { filters: CalendarFilte
 
       {/* The calendar, or one of two empty-state messages. Its own synchronous
           component so it can be tested (B5-D1); this async body only fetches. */}
-      <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} />
+      <CalendarResults start={start} end={end} shows={shows} today={today} filters={filters} layout={choice.layout} expand={expand} />
       {choice.layout === "agenda2" && (
         <MoreDates filters={filters} start={start} end={end} isDefault={!from && !filters.month} months={months} today={today} state={state} />
       )}

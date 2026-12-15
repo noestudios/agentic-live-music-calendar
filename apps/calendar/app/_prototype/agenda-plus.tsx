@@ -7,16 +7,19 @@
  *      tap away, without hiding anything sideways.
  *   2. Date band (sticky, full width, inverted): the anchor while scrolling.
  *      Today gets the accent color.
- *   3. Rows in venue order, starting at a different letter each night (venue-order.ts).
- *      The first version grouped rows under a time gutter; most listings state no time
- *      (Ari, December 11, 2026), so the time is now a detail inside the row, printed only
- *      when the venue gave one. The night page still offers its by-time view.
- *   4. Artists (largest, bold) → venue (medium) → price (muted), and a small square poster
+ *   3. Venue first, A to Z (venue-order.ts): each venue is named once, with its shows for
+ *      the night under it, so a venue with an early and a late show reads as one place with
+ *      two shows. This is the order of crawlspace's daily list, which Ari pointed to
+ *      (December 15, 2026). The first version grouped rows under a time gutter; most
+ *      listings state no time, so the time is a detail inside the row, printed only when
+ *      the venue gave one. The night page still offers a by-time view.
+ *   4. One link per show: the row goes to the show page, which links on to the venue and
+ *      the artists. Artists (largest, bold) → price (muted), and a small square poster
  *      where the show has one (poster-thumb.tsx).
  *
  * On a phone each day is folded to its band (date and show count) and today is open
- * (day-fold.tsx). Busy days show the first 8 shows and link to the night page for the rest.
- * Runs of empty days collapse into one slim line.
+ * (day-fold.tsx). A busy night lists its first venues; "All N venues" lists that one night
+ * in full without leaving the calendar (expand.ts).
  *
  * Colors: the app's theme is pure grayscale. One placeholder accent is used
  * here (ACCENT_*) and nowhere else, so trying a brand color is a one-line
@@ -25,7 +28,7 @@
 import Link from "next/link";
 import { Temporal } from "@js-temporal/polyfill";
 import { formatShowTime, nightSortKey } from "@/lib/dates";
-import type { CalendarRow } from "@/lib/calendar";
+import type { CalendarRow, VenueColumn } from "@/lib/calendar";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import type { ShowSummary } from "@/lib/types";
 import { DayFold, openDay } from "./day-fold";
@@ -33,12 +36,13 @@ import { DayStripSync } from "./day-strip-sync";
 import { OpenOnJump } from "./open-on-jump";
 import { showHeading } from "./kinds";
 import { PosterThumb } from "./poster-thumb";
-import { startLetter } from "./venue-order";
+import type { Expand } from "./expand";
 import { VenueMark } from "./venue-mark";
 
 export const ACCENT_BG = "bg-[oklch(0.5_0.19_25)]";
 export const ACCENT_TEXT = "text-[oklch(0.5_0.19_25)]";
-const VISIBLE_SHOWS = 8;
+// Venues listed for a night before "All N venues".
+const VISIBLE_VENUES = 8;
 // The day strip's height; the date band sticks just below it, and jump
 // targets scroll to just below both (so the band is never hidden: WCAG 2.4.11).
 const STRIP_H = "h-16";
@@ -133,7 +137,8 @@ export function ShowRow({
 }: {
   show: ShowSummary;
   withTime?: boolean | "stated";
-  withVenue?: boolean;
+  /** "hidden": not printed (a heading above already names the venue) but still read out. */
+  withVenue?: boolean | "hidden";
   withPoster?: boolean;
 }) {
   const admission = formatAdmission(show);
@@ -186,7 +191,8 @@ export function ShowRow({
                 {visibleTime}
               </span>
             )}
-            {withVenue && (
+            {withVenue === "hidden" && <span className="sr-only">, {show.venue.name}</span>}
+            {withVenue === true && (
               <>
                 {showTime && <span aria-hidden="true" className="text-muted-foreground">·</span>}
                 <VenueMark venue={show.venue} />
@@ -196,7 +202,7 @@ export function ShowRow({
             )}
             {admission && (
               <span className="text-muted-foreground">
-                {(showTime || withVenue) && <span aria-hidden="true">· </span>}
+                {(showTime || withVenue === true) && <span aria-hidden="true">· </span>}
                 <span className="sr-only">, </span>
                 {admission}
               </span>
@@ -238,23 +244,38 @@ export function TimeGroups({ groups }: { groups: TimeGroup[] }) {
   );
 }
 
-function ShowRows({ shows }: { shows: ShowSummary[] }) {
+// One venue's night: its name once, then a row per show, the earlier one first. The name is a
+// heading and not a link, so the only thing to press in a night's list is a show.
+export function VenueGroup({ column }: { column: VenueColumn }) {
+  const shows = [...column.shows].sort((a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time));
   return (
-    <ul className="divide-y divide-border/40">
-      {shows.map((s) => (
-        <ShowRow key={s.id} show={s} withTime="stated" withPoster />
-      ))}
-    </ul>
+    <li className="grid gap-x-4 border-t border-border/60 first:border-t-0 sm:grid-cols-[12rem_1fr]">
+      <h3 className="flex items-center gap-2 pt-3 text-sm font-semibold sm:items-start sm:pt-4">
+        <VenueMark venue={column.venue} />
+        <span className="min-w-0 [overflow-wrap:anywhere]">{column.venue.name}</span>
+        {shows.length > 1 && (
+          <span className="ml-auto shrink-0 text-xs font-normal text-muted-foreground sm:hidden">{shows.length} shows</span>
+        )}
+      </h3>
+      <ul className="divide-y divide-border/40">
+        {shows.map((s) => (
+          <ShowRow key={s.id} show={s} withTime="stated" withVenue="hidden" withPoster />
+        ))}
+      </ul>
+    </li>
   );
 }
 
-function Day({ row, open }: { row: CalendarRow; open: boolean }) {
+const count = (venues: VenueColumn[]) => venues.reduce((n, c) => n + c.shows.length, 0);
+const BUTTON = "mt-3 inline-flex min-h-9 items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background";
+
+function Day({ row, open, expand }: { row: CalendarRow; open: boolean; expand: Expand }) {
   const p = parts(row.date);
-  // The venues arrive in the night's order (calendar-results.tsx); a venue with two shows
-  // keeps them together, the earlier one first.
-  const shows = row.venues.flatMap((c) => [...c.shows].sort((a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time)));
-  const first = shows.slice(0, VISIBLE_SHOWS);
-  const rest = shows.length - first.length;
+  const total = count(row.venues);
+  // The night listed in full (expand.ts), or its first venues.
+  const full = expand.date === row.date;
+  const venues = full ? row.venues : row.venues.slice(0, VISIBLE_VENUES);
+  const more = row.venues.length - venues.length;
 
   return (
     <li id={dayId(row.date)} data-day={row.date} aria-current={row.isToday ? "date" : undefined} className="scroll-mt-16">
@@ -262,7 +283,7 @@ function Day({ row, open }: { row: CalendarRow; open: boolean }) {
           holds no link (a heading that navigates is easy to hit while scrolling, and a link
           cannot sit inside a <summary>); the night page is reached through "Open night" below. */}
       <DayFold
-        open={open}
+        open={open || full}
         summaryClassName={`sticky ${BAND_TOP} z-20 -mx-4 px-4 py-3 ${row.isToday ? `${ACCENT_BG} text-white` : "bg-foreground text-background"}`}
         summary={
           <>
@@ -278,18 +299,17 @@ function Day({ row, open }: { row: CalendarRow; open: boolean }) {
               {row.isToday && <span className="self-center bg-white/20 px-1.5 text-xs font-semibold uppercase tracking-wide">Today</span>}
             </h2>
             <span className="ml-auto text-sm tabular-nums opacity-80">
-              {shows.length} {shows.length === 1 ? "show" : "shows"}
+              {total} {total === 1 ? "show" : "shows"}
             </span>
           </>
         }
       >
         <div className="pb-8 pt-1">
-          {shows.length === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
-          {shows.length > 0 && (
+          {total === 0 && <p className="py-3 text-sm text-muted-foreground">Nothing listed today.</p>}
+          {total > 0 && (
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-2 text-xs text-muted-foreground">
-              {/* Said out loud, so the order reads as a rule and not as a ranking. */}
               <span>
-                By venue, A to Z, starting at {startLetter(row.date)} tonight. The start moves every night.
+                {row.venues.length} {row.venues.length === 1 ? "venue" : "venues"}, A to Z
               </span>
               <Link
                 href={`/day/${row.date}`}
@@ -299,16 +319,23 @@ function Day({ row, open }: { row: CalendarRow; open: boolean }) {
               </Link>
             </p>
           )}
-          <ShowRows shows={first} />
-          {/* The rest of a busy night is one link to the night's own page, not rows hidden in
-              this one. The first version folded them behind a <details>, which looked light and
-              was not: every hidden row was still sent, so a big-metro calendar was 15 MB. */}
-          {rest > 0 && (
-            <Link
-              href={`/day/${row.date}`}
-              className="mt-2 inline-flex min-h-9 items-center border border-foreground px-3 text-xs font-semibold uppercase tracking-[0.06em] hover:bg-foreground hover:text-background"
-            >
-              All {shows.length} shows on {p.weekdayLong} ›
+          <ol>
+            {venues.map((c) => (
+              <VenueGroup key={c.venue.id} column={c} />
+            ))}
+          </ol>
+          {/* The rest of a busy night is listed here, on the calendar, when asked for: the link
+              reloads this page with that one night in full (expand.ts). The first version hid
+              the rest behind a <details>, which sent every night in full (15 MB for a big
+              metro); the second sent the reader away to the night's own page. */}
+          {more > 0 && (
+            <Link href={expand.href(row.date)} className={BUTTON}>
+              All {row.venues.length} venues on {p.weekdayLong} ({total - count(venues)} more shows)
+            </Link>
+          )}
+          {full && row.venues.length > VISIBLE_VENUES && (
+            <Link href={expand.href(null)} className={BUTTON}>
+              Show fewer
             </Link>
           )}
         </div>
@@ -337,7 +364,7 @@ function EmptyRun({ rows }: { rows: CalendarRow[] }) {
   );
 }
 
-function Segments({ rows, open }: { rows: CalendarRow[]; open: string | null }) {
+function Segments({ rows, open, expand }: { rows: CalendarRow[]; open: string | null; expand: Expand }) {
   // Split into days with shows and runs of consecutive empty days.
   const segments: (CalendarRow | CalendarRow[])[] = [];
   for (const row of rows) {
@@ -346,7 +373,7 @@ function Segments({ rows, open }: { rows: CalendarRow[]; open: string | null }) 
     else segments.push([row]);
   }
   return segments.map((s) =>
-    Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} open={s.date === open} />,
+    Array.isArray(s) ? <EmptyRun key={s[0]!.date} rows={s} /> : <Day key={s.date} row={s} open={s.date === open} expand={expand} />,
   );
 }
 
@@ -382,7 +409,7 @@ function QuickJumps({ tonight, weekend }: { tonight: string | null; weekend: str
   );
 }
 
-export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
+export function AgendaPlus({ rows, expand }: { rows: CalendarRow[]; expand: Expand }) {
   // The view opens on today. Days before it (a month view, or the sample
   // data's frozen clocks; in production the default window starts today)
   // fold into one "Earlier" disclosure above today, and the strip starts at
@@ -421,12 +448,12 @@ export function AgendaPlus({ rows }: { rows: CalendarRow[] }) {
             </span>
           </summary>
           <ol className="space-y-3 px-4 pb-3">
-            <Segments rows={earlier} open={null} />
+            <Segments rows={earlier} open={null} expand={expand} />
           </ol>
         </details>
       )}
       <ol className="mt-4 space-y-4">
-        <Segments rows={upcoming} open={openDay(upcoming)} />
+        <Segments rows={upcoming} open={openDay(upcoming)} expand={expand} />
       </ol>
     </div>
   );

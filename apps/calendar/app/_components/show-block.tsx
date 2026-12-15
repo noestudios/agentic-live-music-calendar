@@ -2,7 +2,6 @@ import Link from "next/link";
 import { formatClockTime, formatShowTime } from "@/lib/dates";
 import { formatAdmission, orderedLineup } from "@/lib/show-format";
 import { kindLabel, showFacts } from "@/app/_prototype/kinds";
-import { PosterThumb } from "@/app/_prototype/poster-thumb";
 import type { ShowSummary } from "@/lib/types";
 
 /**
@@ -29,7 +28,7 @@ import type { ShowSummary } from "@/lib/types";
  * Optional fields from the generated types are `T | null | undefined`
  * (api-contract.md §7) — truthiness checks handle both.
  */
-export function ShowBlock({ show, withVenue, withPoster = false }: { show: ShowSummary; withVenue: boolean; withPoster?: boolean }) {
+export function ShowBlock({ show, withVenue }: { show: ShowSummary; withVenue: boolean }) {
   const start = formatShowTime(show.date, show.start_time);
   const end = show.end_time ? formatClockTime(show.end_time) : null;
   const admission = formatAdmission(show);
@@ -40,16 +39,7 @@ export function ShowBlock({ show, withVenue, withPoster = false }: { show: ShowS
   const { kind, title } = showFacts(show.id);
 
   return (
-    <article className="flow-root rounded-lg border bg-card p-3 text-sm text-card-foreground">
-      {/* PROTOTYPE (app/_prototype/poster-thumb.tsx): a small square poster, for the shows that
-          have one, which opens the whole poster. Off unless a layout asks for it, so this
-          block is unchanged wherever it was already used. Floated, so the text lines keep
-          their order and simply wrap beside it; `flow-root` keeps the float inside the border. */}
-      {withPoster && (
-        <div className="float-right ml-2">
-          <PosterThumb show={show} className="size-16" />
-        </div>
-      )}
+    <article className="rounded-lg border bg-card p-3 text-sm text-card-foreground">
       {/* "Not stated" is shown as such, never as a made-up midnight
           (api-contract.md §4). An end time without a start is shown as
           what it is. */}

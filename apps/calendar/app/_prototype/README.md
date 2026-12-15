@@ -92,3 +92,20 @@ Ari's three points on the first round, and what changed for each. All of it is i
 Known gaps in this round: a folded day's first few rows are still in the page on a phone; the
 "Open night" link moved out of the date band into the day's content; and there is no switch back
 to the mostly-timed data, though the Real setting still has 22 of its 25 shows timed.
+
+## Round three: Ari's notes of December 15, 2026
+
+- **Plain A to Z.** The rotating start letter is gone: Ari found it hard to tell how the list
+  was organized. Venues are A to Z ignoring a leading "The", as crawlspace's daily list is
+  (`venue-order.ts`, which records why the rotation was dropped).
+- **Venue first in B2.** Each venue is named once per night with its shows under it, so a
+  venue with two shows reads as one place with two shows (`VenueGroup` in `agenda-plus.tsx`).
+- **One link per show, everywhere.** A and C now use B2's rows inside their venue cards. The
+  only thing to press in a night's list is a show; the show page links on to the venue and the
+  artists. Venue names on the calendar are headings. This departs from CAL-5, which is Ari's
+  to reword. `show-block.tsx` no longer carries a poster.
+- **A busy night opens in place.** "All N venues" in A and B2 reloads the calendar with that
+  one night in full (`?open=YYYY-MM-DD`, `expand.ts`) instead of going to the night page. One
+  night at a time, so the page stays light. C still links to the night page.
+- **Layout B is removed.** It was the plain time-sorted list that B2 replaced, and having both
+  in the switcher caused confusion. B2 keeps its name.

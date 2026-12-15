@@ -3,11 +3,11 @@ import { groupCalendar } from "@/lib/calendar";
 import { hasActiveFilters, type CalendarFilters } from "@/lib/calendar-href";
 import type { ShowSummary } from "@/lib/types";
 import { CalendarGrid } from "./calendar-grid";
-import { AgendaList } from "@/app/_prototype/agenda-list";
 import { AgendaPlus } from "@/app/_prototype/agenda-plus";
 import type { Layout } from "@/app/_prototype/layout-choice";
 import { ScrollCues } from "@/app/_prototype/scroll-cues";
-import { fairOrder } from "@/app/_prototype/venue-order";
+import { NO_EXPAND, type Expand } from "@/app/_prototype/expand";
+import { byVenueName } from "@/app/_prototype/venue-order";
 import { WrapGrid } from "@/app/_prototype/wrap-grid";
 
 /**
@@ -34,6 +34,7 @@ export function CalendarResults({
   today,
   filters,
   layout = "current",
+  expand = NO_EXPAND,
 }: {
   start: string;
   end: string;
@@ -41,6 +42,8 @@ export function CalendarResults({
   today: string | null;
   filters: CalendarFilters;
   layout?: Layout;
+  /** PROTOTYPE: the one night listed in full, and the links that open and close it (expand.ts). */
+  expand?: Expand;
 }) {
   if (shows.length === 0) {
     return hasActiveFilters(filters) ? (
@@ -60,16 +63,12 @@ export function CalendarResults({
   }
   const grouped = groupCalendar({ start, end, shows, today });
   // PROTOTYPE (app/_prototype/venue-order.ts): the three layouts under study list a night's
-  // venues A to Z from a start letter that moves each night, so the same venues are not first
-  // every night. The shipped grid and variant B keep groupCalendar's plain A to Z.
-  const rotated = layout === "wrap" || layout === "agenda2" || layout === "scroll";
-  const rows = rotated
-    ? grouped.map((row) => ({ ...row, venues: fairOrder(row.date, row.venues, (c) => c.venue.name) }))
-    : grouped;
-  // PROTOTYPE: layout variants (app/_prototype). "current" is the unchanged grid.
-  if (layout === "wrap") return <WrapGrid rows={rows} />;
-  if (layout === "agenda") return <AgendaList rows={rows} />;
-  if (layout === "agenda2") return <AgendaPlus rows={rows} />;
+  // venues A to Z ignoring a leading "The", as crawlspace's list does. The shipped grid
+  // keeps groupCalendar's order, where "The Terminal Bar" sorts under T.
+  const study = layout === "wrap" || layout === "agenda2" || layout === "scroll";
+  const rows = study ? grouped.map((row) => ({ ...row, venues: byVenueName(row.venues, (c) => c.venue.name) })) : grouped;
+  if (layout === "wrap") return <WrapGrid rows={rows} expand={expand} />;
+  if (layout === "agenda2") return <AgendaPlus rows={rows} expand={expand} />;
   if (layout === "scroll") return <ScrollCues rows={rows} />;
   return <CalendarGrid rows={rows} />;
 }

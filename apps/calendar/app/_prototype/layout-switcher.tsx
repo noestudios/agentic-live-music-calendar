@@ -11,7 +11,6 @@ import { useEffect, useTransition } from "react";
 const OPTIONS: { value: string; label: string }[] = [
   { value: "current", label: "Current" },
   { value: "wrap", label: "A" },
-  { value: "agenda", label: "B" },
   { value: "agenda2", label: "B2" },
   { value: "scroll", label: "C" },
 ];

@@ -11,9 +11,9 @@
  * pushed before the layout itself has to change.
  */
 import Link from "next/link";
-import { formatDayHeading } from "@/lib/dates";
+import { formatDayHeading, nightSortKey } from "@/lib/dates";
 import type { CalendarRow } from "@/lib/calendar";
-import { ShowBlock } from "@/app/_components/show-block";
+import { ShowRow } from "./agenda-plus";
 import { DayFold, openDay } from "./day-fold";
 import { ScrollCuesRow } from "./scroll-cues-row";
 
@@ -51,23 +51,23 @@ export function ScrollCues({ rows }: { rows: CalendarRow[] }) {
                 <div className="min-w-0 pt-2 md:pt-0">
                   <ScrollCuesRow count={row.venues.length}>
                     {row.venues.slice(0, VISIBLE_VENUES).map((column) => (
-                      <section key={column.venue.id} className="w-full shrink-0 snap-start sm:w-[15rem]">
-                        <h3 className="mb-2 font-medium">
-                          <Link className="underline" href={`/venue/${column.venue.id}`}>
-                            {column.venue.name}
-                          </Link>
-                        </h3>
-                        <div className="space-y-2">
-                          {column.shows.map((show) => (
-                            <ShowBlock key={show.id} show={show} withVenue={false} withPoster />
-                          ))}
-                        </div>
+                      // One link per show, as in A and B2: the venue's name is a heading, and
+                      // each row goes to the show page.
+                      <section key={column.venue.id} className="w-full shrink-0 snap-start rounded-lg border bg-card px-3 pt-3 sm:w-[16rem]">
+                        <h3 className="font-medium [overflow-wrap:anywhere]">{column.venue.name}</h3>
+                        <ul className="divide-y divide-border/60">
+                          {[...column.shows]
+                            .sort((a, b) => nightSortKey(a.start_time) - nightSortKey(b.start_time))
+                            .map((show) => (
+                              <ShowRow key={show.id} show={show} withTime="stated" withVenue="hidden" withPoster />
+                            ))}
+                        </ul>
                       </section>
                     ))}
                     {row.venues.length > VISIBLE_VENUES && (
                       <Link
                         href={`/day/${row.date}`}
-                        className="flex w-full shrink-0 snap-start items-center justify-center rounded-lg border p-3 text-sm font-medium underline sm:w-[15rem]"
+                        className="flex w-full shrink-0 snap-start items-center justify-center rounded-lg border p-3 text-sm font-medium underline sm:w-[16rem]"
                       >
                         {row.venues.length - VISIBLE_VENUES} more {row.venues.length - VISIBLE_VENUES === 1 ? "venue" : "venues"} this night ›
                       </Link>
