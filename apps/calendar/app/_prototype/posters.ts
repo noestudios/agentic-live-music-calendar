@@ -13,9 +13,10 @@
  * listings are sample or made-up shows, so the poster is a stand-in, handed out by a hash of the
  * show's id. The pop-up view says so. This must not outlive the prototype.
  *
- * Most listings get one (WITH_POSTER_PERCENT). On the venue pages these came from, nearly every
- * show had a picture; the listings left without one stand for the casual gigs and the venues
- * whose calendars are text only, so the layouts are still seen with a gap here and there.
+ * Posters go by venue (posterShare), because that is how it is in life: some venues make a
+ * poster for nearly every show, some for the odd one, and some never do. Round two gave 85% of
+ * all listings a poster, which hid the case Ari raised on December 16, 2026: a venue with no
+ * posters at all, next to one that always has them. About half of listings now have none.
  */
 import type { ShowSummary } from "@/lib/types";
 import { POSTER_LINKS } from "./poster-links";
@@ -36,19 +37,23 @@ export function usableImage(url: string | null | undefined) {
   }
 }
 
-// Share of listings that get a stand-in poster.
-const WITH_POSTER_PERCENT = 85;
+// Share of a venue's listings that get a stand-in poster. Roughly four venues in ten nearly
+// always have one, a quarter sometimes do, and the rest never do.
+function posterShare(venueId: number) {
+  const v = (Math.imul(venueId + 5, 2654435761) >>> 0) % 100;
+  return v < 40 ? 90 : v < 65 ? 40 : 0;
+}
 
 /**
  * The poster to draw for a show in the study: its own, if the data has a usable one (then
- * `from` is null, because it is the real thing), otherwise a stand-in for most shows,
- * otherwise nothing. The same show always gets the same answer.
+ * `from` is null, because it is the real thing), otherwise a stand-in for some shows,
+ * depending on the venue, otherwise nothing. The same show always gets the same answer.
  */
-export function posterFor(show: Pick<ShowSummary, "id" | "image_url">): { url: string; thumb: string; from: string | null } | null {
+export function posterFor(show: Pick<ShowSummary, "id" | "image_url" | "venue">): { url: string; thumb: string; from: string | null } | null {
   const own = usableImage(show.image_url);
   if (own) return { url: own, thumb: own, from: null };
   // A different multiplier from kinds.ts's hash, so "has a poster" is independent of "is an open mic".
   const h = Math.imul(show.id + 17, 2246822519) >>> 0;
-  if (h % 100 >= WITH_POSTER_PERCENT) return null;
+  if (h % 100 >= posterShare(show.venue.id)) return null;
   return SAMPLE_POSTERS[(h >>> 8) % SAMPLE_POSTERS.length]!;
 }
