@@ -569,6 +569,7 @@ export function FakeNote({ kind }: { kind: "show" | "venue" | "artist" }) {
   return (
     <p className="mb-8 border border-dashed px-3 py-2 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">
       Made-up {kind} from the fake-venue study · not real data
+      {kind !== "show" && " · any details are invented and any picture is a stand-in"}
     </p>
   );
 }

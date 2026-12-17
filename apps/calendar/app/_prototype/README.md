@@ -109,3 +109,22 @@ to the mostly-timed data, though the Real setting still has 22 of its 25 shows t
   night at a time, so the page stays light. C still links to the night page.
 - **Layout B is removed.** It was the plain time-sorted list that B2 replaced, and having both
   in the switcher caused confusion. B2 keeps its name.
+
+## After the call of December 17, 2026
+
+Ari chose B2. The other layouts stay in the switcher for reference.
+
+- **Posters go by venue** (`posters.ts`). Some venues nearly always have one, some sometimes, some
+  never, so about half of listings have none. Before, 85% of all listings had one, which hid what
+  a venue with no posters looks like.
+- **Venue and artist pages at three levels** (`fake-records.ts`). Ari expects to fill in
+  Minneapolis by hand and leave other metros to their users, so pages will range from complete
+  to bare. The made-up venues and artists are now about one third full, one third partial (an
+  address, or a hometown or website) and one third a name only. Try `/venue/90001` (full),
+  `/venue/90000` (partial), `/venue/90002` (empty), and `/artist/95000`, `/artist/95002`,
+  `/artist/95001`, each with `?layout=agenda2&stress=1`.
+  Everything invented is plainly fake: example.com sites and mail, 555-01xx phone numbers,
+  streets called Sample, Example and Placeholder (several made-up venues borrow a real room's
+  name). A full artist's picture is a stand-in poster, not that artist. Records the API returns
+  are left as they are: in the sample world only Charlie Parr and Zhora Darling have details.
+
