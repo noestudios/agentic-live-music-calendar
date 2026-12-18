@@ -39,12 +39,13 @@ approach — most "what should we do about X" questions have an answer with reas
 | What did the local alpha build (A1–A7, B1–B6) cover? | `docs/dev/alpha-build-plan.md` |
 | How was the environment set up? | `docs/dev/env-setup.md` |
 | How do I add, read, set or remove a feature flag? (and what is a "feature flag", versus a user flagging a listing) | `docs/dev/environments.md` "Feature flags" |
-| What does each hosted service actually look like today? | `docs/dev/implementations/c1-env-revalidation.md` |
+| What does each hosted service actually look like today? | `docs/dev/implementations/alpha/c1-env-revalidation.md` |
 | What non-obvious thing bit us before? | `docs/dev/notes.md` |
 | How is a given milestone being implemented? | `docs/dev/implementations/` |
 | How was a review finding, GitHub issue or reported bug resolved? (one record per `/resolve-issue` run) | `docs/dev/issues/` (rules and template in its `README.md`) |
 | What did a code quality review find, and which findings are resolved? | `docs/dev/review/` (each doc ends with a Resolution tracker) |
 | What does a designation like `A2.1-D5` or `v0.1-G6` mean, and how do I write one? | `docs/dev/conventions.md` |
+| How do I survey what each new Beta7 venue's site needs, and where do the results go? | `docs/dev/implementations/beta/beta7-add-venues.md` |
 | How do I add a venue, or a new capture, to the hand-labelled evaluation pool (and mark pages held out)? | `docs/dev/adding-eval-venues.md` |
 | How do I measure the model and the pipeline, read the results, and compare runs (local now, hosted in C6)? | `docs/dev/evaluating-model-performance.md` |
 | Which code runs on every fetch, and which only measures a model? What is in `agent_worker/model_eval/`? | `apps/api/agent_worker/model_eval/README.md` |
@@ -59,10 +60,23 @@ When a design decision gets made, record it where the surrounding reasoning live
 ```
 make dev              # Postgres + FastAPI + Next.js together
 make check            # everything CI runs — do this before claiming done
+make check-docs       # light version, ONLY when every changed file is a .md (see below)
 make types            # regenerate lib/api-types.ts after changing app/schemas.py
 make migration m="…"  # autogenerate an Alembic migration
 make db-shell         # psql against local Postgres
 ```
+
+**`make check` or `make check-docs`?** If the change touches anything other than `.md` files, run `make check`.
+If every changed file is Markdown (the docs, `AGENTS.md`, the READMEs, the plan and issue files, `.claude/` skills),
+`make check-docs` is the pre-commit gate instead: a few seconds, no Postgres, browser or Node. It does three things:
+(1) `scripts/check_docs_only.py` refuses to run if the branch changed any non-`.md` file, committed, uncommitted or
+untracked, which is what makes skipping the rest safe; (2) `make designation-check`; (3) the tests and
+`scripts.flags --check` that read a `.md` file as input. That last group exists because `docs/dev/environments.md` is
+compared with code (the settings inventory, the feature-flag inventory and the Railway worker runbook), so a
+documentation-only edit there can still break the full suite. When a new test starts reading a doc, add it to
+`DOC_TESTS` in the Makefile. It is a faster local gate, not a way around CI: the PR still runs everything. Don't use
+it for a comment-only pass over code (that edits `.py`/`.ts`, and the rule there is the syntax-tree comparison and
+then `make check`).
 
 Never hand-edit `apps/calendar/lib/api-types.ts` or `apps/calendar/lib/fixtures/` — both
 are generated from `apps/api/app/schemas.py` and `app/testing/sample_data.py`. `make contract-check`
@@ -127,12 +141,12 @@ mypy, pytest) and is not in the pipeline.
 ## Current phase
 
 **Beta is being built.** Its plan is `docs/dev/beta-build-plan.md` (a draft so far: the scope, milestones Beta1 to
-Beta8 and their dependencies, with no approved milestone plan yet, so each milestone still needs its own plan file in
+Beta10 and their dependencies, with no approved milestone plan yet, so each milestone still needs its own plan file in
 `docs/dev/implementations/` before any code), and its scope came from the deferred register, `docs/dev/deferred.md`.
 
 Production is public at `msp.pebblebeats.com` and its worker runs daily at 10:00 UTC. Merging to `main` deploys
 staging; production moves only when Ari fast-forwards the `production` branch ("Later promotions" in
-`docs/dev/implementations/c11-go-live.md`).
+`docs/dev/implementations/alpha/c11-go-live.md`).
 
 Hosted services (Vercel, Railway, Neon, Atlas) hold real state that the local suite never
 sees, so check `docs/dev/environments.md` ("Current state") for what a service actually looks like before
@@ -231,7 +245,7 @@ the reviewer can check that the gaps are the right ones.
 
 Before non-trivial implementation work (any milestone in the build plan), **do not start
 coding from a plan that only exists in a chat or a scratch file.** The plan file,
-`docs/dev/implementations/<milestone>-<slug>.md` (e.g. `a1-data-layer.md`), is also **the only
+`docs/dev/implementations/<phase>/<milestone>-<slug>.md` (e.g. `alpha/a1-data-layer.md`, `beta/beta7-add-venues.md`; the phase folder is `alpha` or `beta`), is also **the only
 channel between author and reviewer**: each one reads the file, does its part, writes the result
 into the file, updates the header `Status`, and stops. Ari's prompts can then be one line ("review
 `b2-…md`", "resolve the review in `b2-…md`") with nothing pasted between models.
@@ -379,7 +393,8 @@ the session model is the author, and the reviewer subagent gets a different one,
 2. Open the PR as a **draft**. Ari reviews and merges; don't merge it yourself. **One exception:** Ari has delegated low-risk Dependabot PRs
    (patch/minor, off the hold list, all checks green on a current base) to `/dependabot-triage` step 7, which lists
    the exact conditions; every other PR, including all of your own branches, is still Ari's to merge. Subscribe to the PR right after opening it (`subscribe_pr_activity`). Don't ask first: Ari has asked for this to be automatic.
-3. Run `make check` before pushing and put its result in the PR description. Don't hand-edit
+3. Run `make check` before pushing and put its result in the PR description (a branch that changes only `.md` files
+   runs `make check-docs` instead, and the description says so). Don't hand-edit
    generated files (`lib/api-types.ts`, `lib/fixtures/`); regenerate with `make types` /
    `make fixtures` if you change `schemas.py` or `testing/sample_data.py`.
 4. The plan file stays the only channel between author and reviewer: update its `Status` and

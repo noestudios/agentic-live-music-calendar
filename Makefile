@@ -15,7 +15,7 @@ WEB := calendar
 .DEFAULT_GOAL := help
 .PHONY: help setup dev api web db db-up db-down db-reset db-shell db-wait worker worker-hosted eval-graph eval-report eval-compare eval-snapshot eval-policy \
         migrate migration rehearse-migration seed fixtures types flags contract-check designation-check test coverage format lint typecheck \
-        e2e check clean
+        e2e check check-docs clean
 
 help: ## Show this help
 	@echo "Agentic Live Music Calendar — local development"
@@ -94,7 +94,7 @@ db-shell: ## Open psql against the local database
 worker: ## Run the agent worker once: all venues, or VENUE=<id> (needs make db-up and Ollama)
 	cd $(API_DIR) && uv run python -m agent_worker.main $(if $(VENUE),--venue $(VENUE))
 
-# C8 (docs/dev/implementations/c8-worker-on-railway.md, C8-D3): a MANUAL worker run against a hosted environment, started from this
+# C8 (docs/dev/implementations/alpha/c8-worker-on-railway.md, C8-D3): a MANUAL worker run against a hosted environment, started from this
 # machine with that Railway service's variables (`railway run`). It runs the files checked out HERE, so the script refuses
 # unless the tree is clean and HEAD is what the environment deploys; prod also asks for a typed confirmation. Needs the
 # Railway CLI (signed in) and RAILWAY_PROJECT_ID in the shell. A run inside Railway's container is typed in its console instead.
@@ -102,7 +102,7 @@ worker-hosted: ## Manual worker run on a hosted environment: make worker-hosted 
 	@test -n "$(ENV)" || { echo 'Usage: make worker-hosted ENV=staging|prod [VENUE=<id>]'; exit 1; }
 	cd $(API_DIR) && uv run python -m scripts.hosted_worker $(ENV) $(if $(VENUE),--venue $(VENUE))
 
-# C5 (docs/dev/implementations/c5-pipeline-eval-harness.md): scores a full graph run against the hand-written labels. Calls the
+# C5 (docs/dev/implementations/alpha/c5-pipeline-eval-harness.md): scores a full graph run against the hand-written labels. Calls the
 # model, so it is local only and NOT part of `make check` or CI. Optional: SET (gated|informational|held_out|all), ONLY, RUNS,
 # SCENARIO (repeat|sequence|overlap|perturbed), THRESHOLD, MAX_ATTEMPTS, FORCE_RETRIES=1 (C7: fail every model-judged attempt, so
 # every tier the cap allows runs, so add MAX_ATTEMPTS=3 for all three; not with THRESHOLD), ESCALATION_MODEL=<id>|none (C7: override or clear ESCALATION_MODEL_NAME), KEEP_DB=1. The
@@ -121,7 +121,7 @@ eval-snapshot: ## Write a slim, committable summary of a saved run to docs/dev/e
 	@test -n "$(LABEL)" || { echo "usage: make eval-snapshot LABEL=<name>"; exit 2; }
 	cd $(API_DIR) && uv run python -m agent_worker.model_eval.labeled_page_runs --snapshot $(LABEL)
 
-# C7's policy questions (docs/dev/implementations/c7-pipeline-eval.md): the confidence, threshold-sweep and retry tables pooled over saved
+# C7's policy questions (docs/dev/implementations/alpha/c7-pipeline-eval.md): the confidence, threshold-sweep and retry tables pooled over saved
 # runs, refused when they were scored against different labels. Reads saved files only; OUT is relative to apps/api.
 eval-policy: ## Print C7's policy tables pooled over saved graph runs (LABELS="a b" [OUT=file.md])
 	@test -n "$(LABELS)" || { echo "usage: make eval-policy LABELS=\"label-a label-b\" [OUT=file.md]"; exit 2; }
@@ -213,6 +213,24 @@ contract-check: ## Fail if the generated contract output is stale
 # ---------------------------------------------------------------------
 
 check: lint typecheck test contract-check designation-check e2e ## Run everything CI runs
+
+# The light check for a change that touches Markdown files only. It runs BEFORE you commit; CI still runs everything on
+# the PR, so this is a faster local gate, not a way around one. Three steps:
+#   1. check_docs_only.py: refuses (and says to run `make check`) if the branch changed anything that is not a .md file.
+#      That guard is what makes skipping the rest safe, so it comes first.
+#   2. designation-check: the one `make check` step whose subject IS documentation (bare D5/K2 IDs in added lines).
+#   3. DOC_TESTS and `flags --check`: the few checks that read a .md file as input. docs/dev/environments.md carries
+#      the settings inventory, the feature-flag inventory and the Railway worker runbook, and each is compared with
+#      code, so a doc-only edit there can still fail the full suite. Add a test here when a new one reads a doc.
+# Needs no Postgres, no browser and no Node. Skipped on purpose: ruff, mypy, the rest of pytest, vitest, tsc, eslint,
+# contract-check and e2e, none of which read a .md file.
+DOC_TESTS := app/tests/test_environments_doc.py app/tests/test_flag_hygiene.py app/tests/test_worker_image.py
+
+check-docs: ## Light check for documentation-only changes (guard + designations + the tests that read docs)
+	@python3 scripts/check_docs_only.py $(BASE)
+	@$(MAKE) --no-print-directory designation-check
+	cd $(API_DIR) && uv run pytest -q $(DOC_TESTS)
+	cd $(API_DIR) && uv run python -m scripts.flags --check
 
 format: ## Auto-format the Python code (ruff format); `make lint` and CI fail on unformatted code
 	cd $(API_DIR) && uv run ruff format .
